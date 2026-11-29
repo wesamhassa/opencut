@@ -139,6 +139,69 @@ class EditorStore(initial: Project) {
         return segmentId
     }
 
+    /** Adds a verse caption with evenly seeded word cues for manual timing correction. */
+    fun addQuranCaption(content: String, surahNumber: Int, ayahNumber: Int, startUs: Long = project.durationUs): String {
+        val materialId = UUID.randomUUID().toString()
+        val segmentId = UUID.randomUUID().toString()
+        val duration = 5_000_000L
+        val words = content.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+        val step = if (words.isEmpty()) duration else duration / words.size
+        val cues = words.mapIndexed { index, word ->
+            val cueStart = index * step
+            com.zaitxcode.opencut.core.model.QuranWordCue(
+                text = word,
+                startUs = cueStart,
+                endUs = if (index == words.lastIndex) duration else cueStart + step,
+            )
+        }
+        apply { current ->
+            val material = Material(
+                id = materialId,
+                kind = MaterialKind.TEXT,
+                name = "Quran $surahNumber:$ayahNumber",
+                content = content.trim(),
+                durationUs = duration,
+                quranCaption = com.zaitxcode.opencut.core.model.QuranCaption(surahNumber, ayahNumber, cues),
+            )
+            val segment = Segment(
+                id = segmentId,
+                materialId = materialId,
+                source = TimeRange(0L, duration),
+                target = TimeRange(startUs, duration),
+            )
+            val track = current.tracks.firstOrNull { it.type == TrackType.TEXT }
+                ?: Track(id = UUID.randomUUID().toString(), type = TrackType.TEXT)
+            current.copy(
+                tracks = replaceTrack(current.tracks, track.copy(segments = track.segments + segment)),
+                materials = current.materials.with(material),
+            ).recalculate()
+        }
+        select(segmentId)
+        return segmentId
+    }
+
+    /** Updates one word's source-relative timing without allowing cue overlap. */
+    fun updateQuranWordCue(segmentId: String, cueIndex: Int, startUs: Long, endUs: Long) {
+        apply { current ->
+            val (_, segment) = current.segment(segmentId) ?: return@apply current
+            val material = current.materials.find(segment.materialId) ?: return@apply current
+            val caption = material.quranCaption ?: return@apply current
+            if (cueIndex !in caption.words.indices) return@apply current
+
+            val previousEnd = caption.words.getOrNull(cueIndex - 1)?.endUs ?: 0L
+            val nextStart = caption.words.getOrNull(cueIndex + 1)?.startUs ?: segment.source.duration
+            if (nextStart <= previousEnd) return@apply current
+
+            val safeStart = startUs.coerceIn(previousEnd, nextStart - 1L)
+            val safeEnd = endUs.coerceIn(safeStart + 1L, nextStart)
+            val updatedWords = caption.words.toMutableList().apply {
+                this[cueIndex] = this[cueIndex].copy(startUs = safeStart, endUs = safeEnd)
+            }
+            val updatedMaterial = material.copy(quranCaption = caption.copy(words = updatedWords))
+            current.copy(materials = current.materials.with(updatedMaterial))
+        }
+    }
+
     /** Inserts a sticker layer. */
     fun addSticker(resourceId: String, name: String, startUs: Long = project.durationUs): String {
         val materialId = UUID.randomUUID().toString()

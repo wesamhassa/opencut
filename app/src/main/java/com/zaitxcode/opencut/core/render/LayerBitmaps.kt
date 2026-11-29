@@ -7,6 +7,13 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.TextDirectionHeuristics
+import android.text.style.ForegroundColorSpan
 import android.net.Uri
 import java.io.File
 import java.io.InputStream
@@ -29,14 +36,14 @@ object LayerBitmaps {
      * The bitmap keeps the aspect ratio of the layer so that the texture can be
      * stretched over the quad the composer draws.
      */
-    fun render(layer: RenderLayer): Bitmap {
+    fun render(layer: RenderLayer, activeCueIndex: Int = -1): Bitmap {
         val width = layer.sourceWidth.coerceIn(16, MAX_SIZE)
         val height = layer.sourceHeight.coerceIn(16, MAX_SIZE)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         when (layer.kind) {
             LayerKind.IMAGE -> drawImage(canvas, layer, width, height)
-            LayerKind.TEXT -> drawText(canvas, layer, width, height)
+            LayerKind.TEXT -> drawText(canvas, layer, width, height, activeCueIndex)
             LayerKind.STICKER -> drawSticker(canvas, layer, width, height)
             LayerKind.VIDEO -> canvas.drawColor(Color.DKGRAY)
         }
@@ -98,22 +105,46 @@ object LayerBitmaps {
 
     // ------------------------------------------------------------------ text ---
 
-    private fun drawText(canvas: Canvas, layer: RenderLayer, width: Int, height: Int) {
+    private fun drawText(canvas: Canvas, layer: RenderLayer, width: Int, height: Int, activeCueIndex: Int) {
         val content = layer.content.ifBlank { " " }
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val textSize = height * 0.06f
+        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.WHITE
-            textSize = height * 0.06f
+            this.textSize = textSize
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
+            textAlign = Paint.Align.LEFT
             setShadowLayer(height * 0.01f, 0f, height * 0.005f, Color.argb(160, 0, 0, 0))
         }
-        val lines = wrap(content, paint, width * 0.86f)
-        val lineHeight = paint.textSize * 1.25f
-        var baseline = height / 2f - (lines.size - 1) * lineHeight / 2f
-        for (line in lines) {
-            canvas.drawText(line, width / 2f, baseline, paint)
-            baseline += lineHeight
+        val styled = SpannableString(content)
+        val cues = layer.quranCaption?.words.orEmpty()
+        if (activeCueIndex in cues.indices) {
+            var searchFrom = 0
+            cues.forEachIndexed { index, cue ->
+                val wordStart = content.indexOf(cue.text, searchFrom)
+                if (wordStart >= 0) {
+                    val wordEnd = wordStart + cue.text.length
+                    if (index == activeCueIndex) {
+                        styled.setSpan(
+                            ForegroundColorSpan(Color.rgb(255, 210, 112)),
+                            wordStart,
+                            wordEnd,
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                        )
+                    }
+                    searchFrom = wordEnd
+                }
+            }
         }
+        val layout = StaticLayout.Builder
+            .obtain(styled, 0, styled.length, paint, (width * 0.86f).toInt().coerceAtLeast(1))
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setTextDirection(TextDirectionHeuristics.FIRSTSTRONG_RTL)
+            .setIncludePad(false)
+            .build()
+        canvas.save()
+        canvas.translate(0f, (height - layout.height) / 2f)
+        layout.draw(canvas)
+        canvas.restore()
     }
 
     private fun wrap(text: String, paint: Paint, maxWidth: Float): List<String> {

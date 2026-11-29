@@ -146,6 +146,46 @@ class EditorStoreTest {
     }
 
     @Test
+    fun addingQuranCaptionStoresReferenceAndWordCueTiming() {
+        val store = EditorStore(newProject("quran"))
+        val segmentId = store.addQuranCaption(
+            "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+            1,
+            1,
+            startUs = 2_000_000L,
+        )
+        val segment = store.project.segment(segmentId)!!.second
+        val material = store.project.materials.find(segment.materialId)!!
+
+        assertEquals(TimeRange(2_000_000L, 5_000_000L), segment.target)
+        assertEquals(1, material.quranCaption!!.surahNumber)
+        assertEquals(1, material.quranCaption.ayahNumber)
+        assertEquals(4, material.quranCaption.words.size)
+        assertEquals(0L, material.quranCaption.words.first().startUs)
+        assertEquals(5_000_000L, material.quranCaption.words.last().endUs)
+        assertTrue(material.quranCaption.words.zipWithNext().all { (left, right) -> left.endUs == right.startUs })
+    }
+
+    @Test
+    fun updatingQuranWordCuePersistsTimingAndPreventsOverlap() {
+        val store = EditorStore(newProject("quran"))
+        val segmentId = store.addQuranCaption("كلمة أولى كلمة ثانية كلمة ثالثة", 1, 1)
+        val segment = store.project.segment(segmentId)!!.second
+        val material = store.project.materials.find(segment.materialId)!!
+        val original = material.quranCaption!!.words
+
+        store.updateQuranWordCue(segmentId, 1, 1_600_000L, 2_100_000L)
+        val updated = store.project.materials.find(segment.materialId)!!.quranCaption!!.words
+
+        assertEquals(1_600_000L, updated[1].startUs)
+        assertEquals(2_100_000L, updated[1].endUs)
+        assertTrue(updated[0].endUs <= updated[1].startUs)
+        assertTrue(updated[1].endUs <= updated[2].startUs)
+        assertEquals(original[0], updated[0])
+        assertEquals(original[2], updated[2])
+    }
+
+    @Test
     fun emptyProjectHasNoDuration() {
         val store = EditorStore(newProject("empty"))
         assertEquals(0L, store.project.durationUs)

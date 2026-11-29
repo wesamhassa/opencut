@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launch background: dark canvas with the OpenCut lockup, shown until the first frame. -->
+<!-- Wesam branded launch screen using the supplied transparent logo artwork. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/editor_background" />
     <item
-        android:drawable="@drawable/ic_wordmark"
+        android:drawable="@drawable/wesam_full_logo"
+        android:width="260dp"
+        android:height="180dp"
         android:gravity="center" />
 </layer-list>

@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.res.stringResource
@@ -50,6 +52,7 @@ import com.zaitxcode.opencut.R
 import com.zaitxcode.opencut.core.media.DeviceMedia
 import com.zaitxcode.opencut.core.media.DeviceMediaItem
 import com.zaitxcode.opencut.core.media.MediaKind
+import com.zaitxcode.opencut.core.media.AudioWaveform
 import com.zaitxcode.opencut.core.model.Adjustment
 import com.zaitxcode.opencut.core.model.KeyframeKind
 import com.zaitxcode.opencut.core.model.Project
@@ -87,6 +90,7 @@ fun PanelHost(
     project: Project,
     selectedSegment: Segment?,
     viewModel: EditorViewModel,
+    playheadUs: Long,
 ) {
     Column(
         modifier = Modifier
@@ -97,8 +101,8 @@ fun PanelHost(
     ) {
         when (tool) {
             Tool.MEDIA -> MediaPanel(viewModel)
-            Tool.AUDIO -> AudioPanel(selectedSegment, viewModel)
-            Tool.TEXT -> TextPanel(viewModel)
+            Tool.AUDIO -> AudioPanel(project, selectedSegment, viewModel, playheadUs)
+            Tool.TEXT -> TextPanel(project, selectedSegment, viewModel)
             Tool.STICKER -> StickerPanel(viewModel)
             Tool.FILTER -> FilterPanel(selectedSegment, viewModel)
             Tool.EFFECT -> EffectPanel(selectedSegment, viewModel)
@@ -299,10 +303,24 @@ private fun DeviceMediaSheet(
 // ------------------------------------------------------------------ audio ---
 
 @Composable
-private fun AudioPanel(selectedSegment: Segment?, viewModel: EditorViewModel) {
+private fun AudioPanel(project: Project, selectedSegment: Segment?, viewModel: EditorViewModel, playheadUs: Long) {
     val audioLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri -> uri?.let { viewModel.importMedia(listOf(it)) } }
+
+    val audioMaterial = selectedSegment?.let { project.materials.find(it.materialId) }
+    val audioPath = audioMaterial?.takeIf { it.isAudio }?.path
+    var waveform by remember(audioPath) { mutableStateOf<List<Float>>(emptyList()) }
+    var waveformLoading by remember(audioPath) { mutableStateOf(false) }
+
+    LaunchedEffect(audioPath) {
+        waveform = emptyList()
+        if (!audioPath.isNullOrBlank()) {
+            waveformLoading = true
+            waveform = withContext(Dispatchers.IO) { AudioWaveform.read(audioPath) }
+            waveformLoading = false
+        }
+    }
 
     Column {
         PanelTitle(stringResource(R.string.tool_audio))
@@ -319,6 +337,52 @@ private fun AudioPanel(selectedSegment: Segment?, viewModel: EditorViewModel) {
         if (selectedSegment == null) {
             Hint(stringResource(R.string.hint_select_layer))
             return@Column
+        }
+        if (audioMaterial?.isAudio == true) {
+            if (waveform.isNotEmpty()) {
+                Canvas(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp)
+                        .pointerInput(audioPath, selectedSegment.id, selectedSegment.target) {
+                            detectTapGestures { offset ->
+                                val fraction = (offset.x / size.width).coerceIn(0f, 1f)
+                                viewModel.seek(selectedSegment.target.start + (selectedSegment.target.duration * fraction).toLong())
+                            }
+                        },
+                ) {
+                    val mid = size.height / 2f
+                    val step = size.width / waveform.size.coerceAtLeast(1)
+                    waveform.forEachIndexed { index, peak ->
+                        val half = (peak * size.height * 0.46f).coerceAtLeast(1.5f)
+                        val x = index * step + step / 2f
+                        drawLine(
+                            color = MaterialTheme.colorScheme.primary,
+                            start = androidx.compose.ui.geometry.Offset(x, mid - half),
+                            end = androidx.compose.ui.geometry.Offset(x, mid + half),
+                            strokeWidth = (step * 0.62f).coerceAtLeast(1f),
+                        )
+                    }
+                    if (playheadUs in selectedSegment.target.start..selectedSegment.target.end &&
+                        selectedSegment.target.duration > 0L
+                    ) {
+                        val progress = (playheadUs - selectedSegment.target.start).toFloat() /
+                            selectedSegment.target.duration.toFloat()
+                        val cursorX = size.width * progress
+                        drawLine(
+                            color = MaterialTheme.colorScheme.error,
+                            start = androidx.compose.ui.geometry.Offset(cursorX, 0f),
+                            end = androidx.compose.ui.geometry.Offset(cursorX, size.height),
+                            strokeWidth = 2.dp.toPx(),
+                        )
+                    }
+                }
+            } else {
+                Hint(
+                    stringResource(
+                        if (waveformLoading) R.string.audio_waveform_loading
+                        else R.string.audio_waveform_unavailable,
+                    ),
+                )
+            }
         }
         LabeledSlider(
             label = stringResource(R.string.audio_volume),
@@ -341,35 +405,129 @@ private fun AudioPanel(selectedSegment: Segment?, viewModel: EditorViewModel) {
 
 // ------------------------------------------------------------------- text ---
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TextPanel(viewModel: EditorViewModel) {
+private fun TextPanel(
+    project: Project,
+    selectedSegment: Segment?,
+    viewModel: EditorViewModel,
+) {
     var text by remember { mutableStateOf("") }
-    Column {
+    var surah by remember { mutableStateOf("1") }
+    var ayah by remember { mutableStateOf("1") }
+    var showCueEditor by remember { mutableStateOf(false) }
+    val selectedMaterial = selectedSegment?.let { project.materials.find(it.materialId) }
+    val caption = selectedMaterial?.quranCaption
+
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         PanelTitle(stringResource(R.string.tool_text))
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
                 placeholder = { Text(stringResource(R.string.text_hint)) },
-                singleLine = true,
                 modifier = Modifier.weight(1f),
+                minLines = 1,
+                maxLines = 2,
             )
-            ToolChip(
-                label = stringResource(R.string.text_add),
-                selected = false,
-                onClick = {
-                    if (text.isNotBlank()) {
-                        viewModel.addText(text.trim())
-                        text = ""
+            ToolChip(label = stringResource(R.string.text_add), selected = false, onClick = {
+                if (text.isNotBlank()) { viewModel.addText(text.trim()); text = "" }
+            })
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(value = surah, onValueChange = { surah = it.filter(Char::isDigit).take(3) },
+                label = { Text(stringResource(R.string.quran_surah)) }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(value = ayah, onValueChange = { ayah = it.filter(Char::isDigit).take(3) },
+                label = { Text(stringResource(R.string.quran_ayah)) }, singleLine = true, modifier = Modifier.weight(1f))
+            ToolChip(label = stringResource(R.string.quran_add_caption), selected = false, onClick = {
+                val s = surah.toIntOrNull()
+                val a = ayah.toIntOrNull()
+                if (text.isNotBlank() && s != null && s in 1..114 && a != null && a > 0) {
+                    viewModel.addQuranCaption(text.trim(), s, a)
+                    text = ""
+                }
+            })
+        }
+        if (caption != null && selectedSegment != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.quran_timing_words, caption.words.size),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                ToolChip(
+                    label = stringResource(R.string.quran_edit_timing),
+                    selected = false,
+                    onClick = { showCueEditor = true },
+                )
+            }
+        } else {
+            Hint(stringResource(R.string.quran_caption_hint))
+        }
+    }
+
+    if (showCueEditor && caption != null && selectedSegment != null) {
+        ModalBottomSheet(onDismissRequest = { showCueEditor = false }) {
+            Column(
+                modifier = Modifier.fillMaxWidth().height(520.dp)
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(stringResource(R.string.quran_timing_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.quran_timing_units), style = MaterialTheme.typography.bodySmall)
+                caption.words.forEachIndexed { index, cue ->
+                    var startMs by remember(selectedSegment.id, cue.startUs) {
+                        mutableStateOf((cue.startUs / 1_000L).toString())
                     }
-                },
-            )
+                    var endMs by remember(selectedSegment.id, cue.endUs) {
+                        mutableStateOf((cue.endUs / 1_000L).toString())
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(cue.text, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        OutlinedTextField(
+                            value = startMs,
+                            onValueChange = { startMs = it.filter(Char::isDigit).take(7) },
+                            label = { Text(stringResource(R.string.quran_start_ms)) },
+                            singleLine = true,
+                            modifier = Modifier.width(92.dp),
+                        )
+                        OutlinedTextField(
+                            value = endMs,
+                            onValueChange = { endMs = it.filter(Char::isDigit).take(7) },
+                            label = { Text(stringResource(R.string.quran_end_ms)) },
+                            singleLine = true,
+                            modifier = Modifier.width(92.dp),
+                        )
+                        ToolChip(label = stringResource(R.string.quran_save_timing), selected = false, onClick = {
+                            val start = startMs.toLongOrNull()
+                            val end = endMs.toLongOrNull()
+                            if (start != null && end != null && end > start) {
+                                viewModel.updateQuranWordCue(
+                                    selectedSegment.id,
+                                    index,
+                                    start * 1_000L,
+                                    end * 1_000L,
+                                )
+                            }
+                        })
+                    }
+                }
+            }
         }
     }
 }

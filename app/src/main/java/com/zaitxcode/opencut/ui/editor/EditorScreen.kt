@@ -110,6 +110,7 @@ fun EditorScreen(
                 project = project,
                 selectedSegment = viewModel.selectedSegment,
                 viewModel = viewModel,
+                playheadUs = playheadUs,
             )
         }
 
