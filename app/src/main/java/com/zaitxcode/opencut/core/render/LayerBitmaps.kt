@@ -112,7 +112,7 @@ object LayerBitmaps {
             color = Color.WHITE
             this.textSize = textSize
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
+            textAlign = Paint.Align.LEFT
             setShadowLayer(height * 0.01f, 0f, height * 0.005f, Color.argb(160, 0, 0, 0))
         }
         val styled = SpannableString(content)
