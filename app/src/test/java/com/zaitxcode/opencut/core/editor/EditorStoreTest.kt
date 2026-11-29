@@ -148,9 +148,12 @@ class EditorStoreTest {
     @Test
     fun addingQuranCaptionStoresReferenceAndWordCueTiming() {
         val store = EditorStore(newProject("quran"))
-        store.seek(2_000_000L)
-
-        val segmentId = store.addQuranCaption("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", 1, 1)
+        val segmentId = store.addQuranCaption(
+            "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ",
+            1,
+            1,
+            startUs = 2_000_000L,
+        )
         val segment = store.project.segment(segmentId)!!.second
         val material = store.project.materials.find(segment.materialId)!!
 
