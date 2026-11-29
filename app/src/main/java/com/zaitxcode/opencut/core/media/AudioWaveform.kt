@@ -35,6 +35,12 @@ object AudioWaveform {
             decoder.start()
 
             val peaks = FloatArray(bucketCount)
+            val sampleRate = format.intOrDefault(MediaFormat.KEY_SAMPLE_RATE, 44_100).toLong()
+            val channels = format.intOrDefault(MediaFormat.KEY_CHANNEL_COUNT, 1).toLong()
+            val durationUs = format.longOrZero(MediaFormat.KEY_DURATION)
+            val expectedSamples = if (durationUs > 0L) {
+                (durationUs * sampleRate * channels / 1_000_000L).coerceAtLeast(1L)
+            } else 0L
             var totalSamples = 0L
             var inputDone = false
             var outputDone = false
@@ -67,10 +73,12 @@ object AudioWaveform {
                         val pcm = output.slice().order(ByteOrder.LITTLE_ENDIAN)
                         while (pcm.remaining() >= 2) {
                             val sample = abs(pcm.short.toInt()) / 32768f
-                            val bucket = ((totalSamples * bucketCount) /
-                                max(1L, (format.longOrZero(MediaFormat.KEY_DURATION) / 1_000_000L) *
-                                    format.intOrDefault(MediaFormat.KEY_SAMPLE_RATE, 44_100).toLong())).toInt()
-                                .coerceIn(0, bucketCount - 1)
+                            val bucket = if (expectedSamples > 0L) {
+                                ((totalSamples * bucketCount) / expectedSamples).toInt()
+                                    .coerceIn(0, bucketCount - 1)
+                            } else {
+                                ((totalSamples / 1024L) % bucketCount).toInt()
+                            }
                             peaks[bucket] = max(peaks[bucket], sample)
                             totalSamples++
                         }
