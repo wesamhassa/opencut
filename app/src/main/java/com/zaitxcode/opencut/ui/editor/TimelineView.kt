@@ -326,7 +326,7 @@ private fun DrawScope.drawTracks(
             TrackType.CANVAS -> "الخلفية"
         }
         val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (track.type == TrackType.AUDIO) android.graphics.Color.rgb(120, 230, 170) else android.graphics.Color.LTGRAY
+            this.color = if (track.type == TrackType.AUDIO) android.graphics.Color.rgb(120, 230, 170) else android.graphics.Color.LTGRAY
             textSize = 11.dp.toPx()
             alpha = 210
         }
@@ -386,7 +386,7 @@ private fun DrawScope.drawTracks(
                     }
                 } else {
                     val titlePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                        color = android.graphics.Color.WHITE
+                        this.color = android.graphics.Color.WHITE
                         textSize = 10.dp.toPx()
                         alpha = 220
                     }
