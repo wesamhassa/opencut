@@ -94,7 +94,11 @@
 
     <!-- Text panel -->
     <string name="text_hint">اكتب نصًا</string>
-    <string name="text_add">إضافة</string>
+    <string name="text_add">إضافة نص</string>
+    <string name="quran_surah">السورة</string>
+    <string name="quran_ayah">الآية</string>
+    <string name="quran_add_caption">إضافة آية</string>
+    <string name="quran_caption_hint">تُضاف بطاقة الآية لمدة 5 ثوانٍ عند مؤشر التشغيل، مع حفظ مرجع السورة والآية وتقسيم أولي للكلمات. اضبط التوقيت يدويًا وفق التلاوة.</string>
 
     <!-- Stickers -->
     <string name="sticker_circle">دائرة</string>
