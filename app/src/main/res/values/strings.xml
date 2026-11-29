@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">Wesam Editor</string>
     <string name="brand_name">Wesam Editor</string>
+    <string name="brand_tagline">A thought, awareness and outreach initiative</string>
+    <string name="brand_motto">Awareness builds · Thought reforms · People rise</string>
 
     <!-- Home -->
     <string name="home_title">Projects</string>
