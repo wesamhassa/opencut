@@ -24,9 +24,11 @@ Wesam Editor is the planned Arabic-first, creator-focused edition of the existin
 ## Planned development phases
 
 ### Phase 1 — Wesam identity and Arabic workflow
-- Introduce Wesam Editor naming and visual identity without breaking existing installs or project data.
-- Audit Arabic strings, RTL layout, typography, and accessibility.
-- Add a dedicated Qur'anic reel project preset (9:16, safe margins, title/text layers).
+- [x] Apply the supplied Wesam logo artwork to the centered brand lockup and launch screen.
+- [x] Replace the generic play badge with a crescent, mosque, and open-book emblem in Compose and launcher resources.
+- [x] Add the Arabic mission and motto, with English localization.
+- [ ] Complete the remaining RTL, typography, and accessibility audit.
+- [ ] Add a dedicated Qur'anic reel project preset (9:16, safe margins, title/text layers).
 
 ### Phase 2 — Verse and recitation synchronization
 - Add a verse-caption editor with surah/ayah metadata.
