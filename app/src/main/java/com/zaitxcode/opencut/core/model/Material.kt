@@ -77,12 +77,19 @@ data class Material(
     val effectStrength: Float = 1f,
     /** Optional secondary strength used by two-slider effects. */
     val effectStrengthSecondary: Float = 0f,
+    val quranCaption: QuranCaption? = null,
 ) {
     val isMedia: Boolean
         get() = kind == MaterialKind.VIDEO || kind == MaterialKind.IMAGE
 
     val isAudio: Boolean get() = kind == MaterialKind.AUDIO
 }
+
+@Serializable
+data class QuranCaption(val surahNumber: Int, val ayahNumber: Int, val words: List<QuranWordCue> = emptyList())
+
+@Serializable
+data class QuranWordCue(val text: String, val startUs: Long, val endUs: Long)
 
 /** LUT / colour-filter descriptor. */
 @Serializable
