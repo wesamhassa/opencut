@@ -1,6 +1,7 @@
 package com.zaitxcode.opencut.ui.theme
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,7 +24,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.layout.ContentScale
 import com.zaitxcode.opencut.R
 
 /** Wesam palette sampled from the supplied identity artwork. */
@@ -140,26 +143,12 @@ fun BrandCentered(
     fontSize: Int = 34,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        BrandMark(size = markSize)
-        BrandWordmark(fontSize = fontSize)
-        Text(
-            text = stringResource(R.string.brand_tagline),
-            color = BrandColors.Accent,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        Text(
-            text = stringResource(R.string.brand_motto),
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.78f),
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Medium,
-        )
-    }
+    Image(
+        painter = painterResource(R.drawable.wesam_full_logo),
+        contentDescription = stringResource(R.string.brand_name),
+        modifier = modifier.width(150.dp),
+        contentScale = ContentScale.Fit,
+    )
 }
 
 /** The "free forever" pill shown next to the logo. */
