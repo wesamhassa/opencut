@@ -146,6 +146,24 @@ class EditorStoreTest {
     }
 
     @Test
+    fun addingQuranCaptionStoresReferenceAndWordCueTiming() {
+        val store = EditorStore(newProject("quran"))
+        store.seek(2_000_000L)
+
+        val segmentId = store.addQuranCaption("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", 1, 1)
+        val segment = store.project.segment(segmentId)!!.second
+        val material = store.project.materials.find(segment.materialId)!!
+
+        assertEquals(TimeRange(2_000_000L, 5_000_000L), segment.target)
+        assertEquals(1, material.quranCaption!!.surahNumber)
+        assertEquals(1, material.quranCaption.ayahNumber)
+        assertEquals(4, material.quranCaption.words.size)
+        assertEquals(0L, material.quranCaption.words.first().startUs)
+        assertEquals(5_000_000L, material.quranCaption.words.last().endUs)
+        assertTrue(material.quranCaption.words.zipWithNext().all { (left, right) -> left.endUs == right.startUs })
+    }
+
+    @Test
     fun emptyProjectHasNoDuration() {
         val store = EditorStore(newProject("empty"))
         assertEquals(0L, store.project.durationUs)
