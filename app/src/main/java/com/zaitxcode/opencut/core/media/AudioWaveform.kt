@@ -3,6 +3,7 @@ package com.zaitxcode.opencut.core.media
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.net.Uri
 import java.nio.ByteOrder
 import kotlin.math.abs
 import kotlin.math.max
@@ -16,7 +17,12 @@ object AudioWaveform {
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null
         try {
-            extractor.setDataSource(path)
+            val source = Uri.parse(path)
+            if (source.scheme == "content" || source.scheme == "file") {
+                extractor.setDataSource(source.path ?: path)
+            } else {
+                extractor.setDataSource(path)
+            }
             var track = -1
             var format: MediaFormat? = null
             for (i in 0 until extractor.trackCount) {

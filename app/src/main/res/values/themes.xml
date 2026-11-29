@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!--
-      The window background doubles as the launch screen: the OpenCut lockup is
-      visible until Compose draws its first opaque frame.
-    -->
-    <style name="Theme.OpenCut" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">@android:color/transparent</item>
-        <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowBackground">@drawable/splash</item>
+    <style name="Theme.WeCut" parent="android:Theme.Material.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:statusBarColor">#101114</item>
+        <item name="android:navigationBarColor">#101114</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:colorAccent">@color/brand_accent</item>
+        <item name="android:windowBackground">#101114</item>
+        <item name="android:colorAccent">#E3B75B</item>
     </style>
 </resources>

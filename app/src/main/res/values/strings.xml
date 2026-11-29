@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Wesam Editor</string>
-    <string name="brand_name">Wesam Editor</string>
+    <string name="app_name">We Cut</string>
+    <string name="brand_name">We Cut</string>
     <string name="brand_tagline">A thought, awareness and outreach initiative</string>
     <string name="brand_motto">Awareness builds · Thought reforms · People rise</string>
 
@@ -18,7 +18,7 @@
     <string name="home_account">Account</string>
 
     <!-- Onboarding -->
-    <string name="onboarding_title">Wesam Editor</string>
+    <string name="onboarding_title">We Cut</string>
     <string name="onboarding_subtitle">An open source video editor</string>
     <string name="onboarding_free_title">Everything is free</string>
     <string name="onboarding_free_body">No subscription, no credits, no watermark.</string>

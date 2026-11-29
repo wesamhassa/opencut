@@ -28,8 +28,8 @@ configure<ApplicationExtension> {
         applicationId = "com.zaitxcode.opencut"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 5
-        versionName = "1.0.4"
+        versionCode = 11
+        versionName = "0.6.0"
         vectorDrawables { useSupportLibrary = true }
     }
 
