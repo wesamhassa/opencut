@@ -25,7 +25,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import kotlinx.coroutines.delay
+import org.json.JSONArray
+import org.json.JSONObject
 import java.util.Locale
+import java.util.UUID
 
 private val AppBg = Color(0xFF101114)
 private val Panel = Color(0xFF1B1D22)
@@ -39,28 +42,74 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private data class ProjectItem(val name: String, val video: Uri? = null)
+private data class ClipSegment(val id: Int, val startMs: Int, val endMs: Int)
+
+private data class ProjectItem(
+    val id: String = UUID.randomUUID().toString(),
+    val name: String,
+    val video: Uri? = null,
+    val audio: Uri? = null,
+    val clips: List<ClipSegment> = emptyList(),
+)
+
+private const val PROJECTS_PREFS = "we_cut_projects"
+private const val PROJECTS_KEY = "saved_projects"
+
+private fun loadProjects(context: android.content.Context): List<ProjectItem> = runCatching {
+    val raw = context.getSharedPreferences(PROJECTS_PREFS, android.content.Context.MODE_PRIVATE).getString(PROJECTS_KEY, "[]") ?: "[]"
+    val array = JSONArray(raw)
+    buildList {
+        for (i in 0 until array.length()) {
+            val item = array.getJSONObject(i)
+            val clipArray = item.optJSONArray("clips") ?: JSONArray()
+            val savedClips = buildList {
+                for (j in 0 until clipArray.length()) {
+                    val clip = clipArray.getJSONObject(j)
+                    add(ClipSegment(clip.optInt("id"), clip.optInt("start"), clip.optInt("end")))
+                }
+            }
+            add(ProjectItem(
+                id = item.optString("id", UUID.randomUUID().toString()),
+                name = item.optString("name", "مشروع بدون عنوان"),
+                video = item.optString("video").takeIf { it.isNotBlank() }?.let(Uri::parse),
+                audio = item.optString("audio").takeIf { it.isNotBlank() }?.let(Uri::parse),
+                clips = savedClips,
+            ))
+        }
+    }
+}.getOrDefault(emptyList())
+
+private fun saveProjects(context: android.content.Context, projects: List<ProjectItem>) {
+    val array = JSONArray()
+    projects.forEach { project ->
+        val clips = JSONArray()
+        project.clips.forEach { clip -> clips.put(JSONObject().put("id", clip.id).put("start", clip.startMs).put("end", clip.endMs)) }
+        array.put(JSONObject().put("id", project.id).put("name", project.name)
+            .put("video", project.video?.toString() ?: "").put("audio", project.audio?.toString() ?: "").put("clips", clips))
+    }
+    context.getSharedPreferences(PROJECTS_PREFS, android.content.Context.MODE_PRIVATE).edit()
+        .putString(PROJECTS_KEY, array.toString()).apply()
+}
 
 @Composable
 private fun WeCutApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val projects = remember { mutableStateListOf<ProjectItem>() }
+    val projects = remember { mutableStateListOf<ProjectItem>().apply { addAll(loadProjects(context)) } }
+    LaunchedEffect(projects.toList()) { saveProjects(context, projects.toList()) }
     var projectName by remember { mutableStateOf("") }
     var showNewProject by remember { mutableStateOf(false) }
     var activeProject by remember { mutableStateOf<ProjectItem?>(null) }
-    var pendingAudio by remember { mutableStateOf<Uri?>(null) }
 
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            val project = activeProject ?: ProjectItem("مشروع جديد")
-            activeProject = project.copy(video = uri)
+            activeProject = activeProject?.copy(video = uri, clips = emptyList()) ?: ProjectItem(name = "مشروع جديد", video = uri)
         }
     }
     val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            pendingAudio = uri
+            activeProject = activeProject?.copy(audio = uri)
         }
     }
 
@@ -68,8 +117,19 @@ private fun WeCutApp() {
         if (activeProject != null) {
             EditorScreen(
                 project = activeProject!!,
-                audioUri = pendingAudio,
-                onBack = { activeProject = null },
+                audioUri = activeProject!!.audio,
+                onProjectChange = { updated ->
+                    activeProject = updated
+                    val index = projects.indexOfFirst { it.id == updated.id }
+                    if (index >= 0) projects[index] = updated else projects.add(0, updated)
+                },
+                onBack = {
+                    activeProject?.let { updated ->
+                        val index = projects.indexOfFirst { it.id == updated.id }
+                        if (index >= 0) projects[index] = updated else projects.add(0, updated)
+                    }
+                    activeProject = null
+                },
                 onPickVideo = { videoPicker.launch(arrayOf("video/*")) },
                 onPickAudio = { audioPicker.launch(arrayOf("audio/*")) },
             )
@@ -110,7 +170,7 @@ private fun WeCutApp() {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val item = ProjectItem(projectName.trim().ifBlank { "مشروع بدون عنوان" })
+                    val item = ProjectItem(name = projectName.trim().ifBlank { "مشروع بدون عنوان" })
                     projects.add(0, item)
                     activeProject = item
                     projectName = ""
@@ -198,12 +258,11 @@ private fun HomeScreen(
     }
 }
 
-private data class ClipSegment(val id: Int, val startMs: Int, val endMs: Int)
-
 @Composable
 private fun EditorScreen(
     project: ProjectItem,
     audioUri: Uri?,
+    onProjectChange: (ProjectItem) -> Unit,
     onBack: () -> Unit,
     onPickVideo: () -> Unit,
     onPickAudio: () -> Unit,
@@ -212,7 +271,7 @@ private fun EditorScreen(
     var position by remember(project.video) { mutableIntStateOf(0) }
     var isPlaying by remember { mutableStateOf(false) }
     var videoView by remember { mutableStateOf<VideoView?>(null) }
-    val clips = remember(project.video) { mutableStateListOf<ClipSegment>() }
+    val clips = remember(project.id, project.video) { mutableStateListOf<ClipSegment>().apply { addAll(project.clips) } }
     var selectedClipId by remember(project.video) { mutableIntStateOf(1) }
     var nextClipId by remember(project.video) { mutableIntStateOf(2) }
     var editMessage by remember { mutableStateOf("حدد مقطعًا ثم استخدم أدوات التحرير") }
@@ -251,7 +310,7 @@ private fun EditorScreen(
                 Text(project.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Text("محرر الفيديو", color = Accent, fontSize = 12.sp)
             }
-            Text("0.4.0", color = Muted, fontSize = 11.sp)
+            Text("0.5.0", color = Muted, fontSize = 11.sp)
         }
         Card(Modifier.fillMaxWidth().weight(1f, fill = false), colors = CardDefaults.cardColors(containerColor = Color.Black), shape = RoundedCornerShape(18.dp)) {
             Box(Modifier.fillMaxWidth().height(215.dp), contentAlignment = Alignment.Center) {
@@ -267,6 +326,7 @@ private fun EditorScreen(
                                     if (clips.isEmpty() && duration > 0) {
                                         clips.add(ClipSegment(1, 0, duration))
                                         selectedClipId = 1
+                                        onProjectChange(project.copy(clips = clips.toList()))
                                     }
                                 }
                                 view.setOnCompletionListener { isPlaying = false; position = duration }
@@ -368,6 +428,7 @@ private fun EditorScreen(
                         clips[index] = clip.copy(endMs = position)
                         clips.add(index + 1, right)
                         selectedClipId = right.id
+                        onProjectChange(project.copy(clips = clips.toList()))
                         editMessage = "تم فصل المقطع إلى جزأين عند ${formatTime(position)}"
                     } else editMessage = "ضع المؤشر داخل المقطع المحدد بعيدًا عن طرفيه"
                 },
@@ -383,6 +444,7 @@ private fun EditorScreen(
                     val index = clips.indexOfFirst { it.id == selectedClipId }
                     if (index >= 0 && clips.size > 1) {
                         clips.removeAt(index)
+                        onProjectChange(project.copy(clips = clips.toList()))
                         selectedClipId = clips.getOrNull(index.coerceAtMost(clips.lastIndex))?.id ?: clips.last().id
                         position = clips.first { it.id == selectedClipId }.startMs
                         videoView?.pause()
@@ -402,7 +464,7 @@ private fun EditorScreen(
             OutlinedButton(
                 onClick = {
                     val i = clips.indexOfFirst { it.id == selectedClipId }
-                    if (i > 0) { val item = clips.removeAt(i); clips.add(i - 1, item); editMessage = "تم نقل المقطع إلى اليسار" }
+                    if (i > 0) { val item = clips.removeAt(i); clips.add(i - 1, item); onProjectChange(project.copy(clips = clips.toList())); editMessage = "تم نقل المقطع إلى اليسار" }
                 },
                 enabled = clips.indexOfFirst { it.id == selectedClipId } > 0,
                 modifier = Modifier.weight(1f),
@@ -410,7 +472,7 @@ private fun EditorScreen(
             OutlinedButton(
                 onClick = {
                     val i = clips.indexOfFirst { it.id == selectedClipId }
-                    if (i >= 0 && i < clips.lastIndex) { val item = clips.removeAt(i); clips.add(i + 1, item); editMessage = "تم نقل المقطع إلى اليمين" }
+                    if (i >= 0 && i < clips.lastIndex) { val item = clips.removeAt(i); clips.add(i + 1, item); onProjectChange(project.copy(clips = clips.toList())); editMessage = "تم نقل المقطع إلى اليمين" }
                 },
                 enabled = clips.indexOfFirst { it.id == selectedClipId } >= 0 && clips.indexOfFirst { it.id == selectedClipId } < clips.lastIndex,
                 modifier = Modifier.weight(1f),
