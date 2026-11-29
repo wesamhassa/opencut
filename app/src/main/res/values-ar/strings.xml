@@ -2,6 +2,8 @@
 <resources>
     <string name="app_name">وسام</string>
     <string name="brand_name">وسام</string>
+    <string name="brand_tagline">مشروع فكري وتوعوي ودعوي</string>
+    <string name="brand_motto">وعي يبني · وفكر يصلح · وإنسان يرتقي</string>
 
     <!-- Home -->
     <string name="home_title">المشاريع</string>
