@@ -90,6 +90,7 @@ fun PanelHost(
     project: Project,
     selectedSegment: Segment?,
     viewModel: EditorViewModel,
+    playheadUs: Long,
 ) {
     Column(
         modifier = Modifier
@@ -100,7 +101,7 @@ fun PanelHost(
     ) {
         when (tool) {
             Tool.MEDIA -> MediaPanel(viewModel)
-            Tool.AUDIO -> AudioPanel(project, selectedSegment, viewModel)
+            Tool.AUDIO -> AudioPanel(project, selectedSegment, viewModel, playheadUs)
             Tool.TEXT -> TextPanel(project, selectedSegment, viewModel)
             Tool.STICKER -> StickerPanel(viewModel)
             Tool.FILTER -> FilterPanel(selectedSegment, viewModel)
@@ -302,7 +303,7 @@ private fun DeviceMediaSheet(
 // ------------------------------------------------------------------ audio ---
 
 @Composable
-private fun AudioPanel(project: Project, selectedSegment: Segment?, viewModel: EditorViewModel) {
+private fun AudioPanel(project: Project, selectedSegment: Segment?, viewModel: EditorViewModel, playheadUs: Long) {
     val audioLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri -> uri?.let { viewModel.importMedia(listOf(it)) } }
@@ -340,7 +341,13 @@ private fun AudioPanel(project: Project, selectedSegment: Segment?, viewModel: E
         if (audioMaterial?.isAudio == true) {
             if (waveform.isNotEmpty()) {
                 Canvas(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp)
+                        .pointerInput(audioPath, selectedSegment.id, selectedSegment.target) {
+                            detectTapGestures { offset ->
+                                val fraction = (offset.x / size.width).coerceIn(0f, 1f)
+                                viewModel.seek(selectedSegment.target.start + (selectedSegment.target.duration * fraction).toLong())
+                            }
+                        },
                 ) {
                     val mid = size.height / 2f
                     val step = size.width / waveform.size.coerceAtLeast(1)
@@ -352,6 +359,19 @@ private fun AudioPanel(project: Project, selectedSegment: Segment?, viewModel: E
                             start = androidx.compose.ui.geometry.Offset(x, mid - half),
                             end = androidx.compose.ui.geometry.Offset(x, mid + half),
                             strokeWidth = (step * 0.62f).coerceAtLeast(1f),
+                        )
+                    }
+                    if (playheadUs in selectedSegment.target.start..selectedSegment.target.end &&
+                        selectedSegment.target.duration > 0L
+                    ) {
+                        val progress = (playheadUs - selectedSegment.target.start).toFloat() /
+                            selectedSegment.target.duration.toFloat()
+                        val cursorX = size.width * progress
+                        drawLine(
+                            color = MaterialTheme.colorScheme.error,
+                            start = androidx.compose.ui.geometry.Offset(cursorX, 0f),
+                            end = androidx.compose.ui.geometry.Offset(cursorX, size.height),
+                            strokeWidth = 2.dp.toPx(),
                         )
                     }
                 }
