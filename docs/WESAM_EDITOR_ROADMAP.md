@@ -31,9 +31,11 @@ Wesam Editor is the planned Arabic-first, creator-focused edition of the existin
 - [ ] Add a dedicated Qur'anic reel project preset (9:16, safe margins, title/text layers).
 
 ### Phase 2 — Verse and recitation synchronization
-- Add a verse-caption editor with surah/ayah metadata.
-- Support manual word-level timestamps and waveform-assisted timing.
-- Provide playback review and correction before export.
+- [x] Add a verse-caption editor with surah/ayah metadata.
+- [x] Store editable manual word-level timestamps.
+- [x] Decode imported audio into a compact waveform and display it in the Audio panel.
+- [x] Show the playhead over the waveform and tap to seek within the selected audio segment.
+- [ ] Add waveform-assisted word-boundary editing and playback review for each word.
 - Never claim automatic recitation recognition until an implemented and tested speech-alignment engine exists.
 
 ### Phase 3 — Visual storytelling
