@@ -16,16 +16,19 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      # GitHub-hosted Ubuntu runners already include the Android SDK.
+      # Avoid android-actions/setup-android@v3 here: it requests the retired
+      # SDK package "tools", which makes the job fail before Gradle starts.
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses
 
-      - name: Install platform 37
-        run: sdkmanager "platforms;android-37" "build-tools;37.0.0"
+      - name: Install Android platform and build tools
+        run: sdkmanager --install "platforms;android-37" "build-tools;37.0.0"
 
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest --no-daemon
