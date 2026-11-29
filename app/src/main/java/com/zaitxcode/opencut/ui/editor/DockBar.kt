@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,76 +35,94 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.zaitxcode.opencut.R
 import com.zaitxcode.opencut.ui.editor.panel.Tool
 
-/** The tools offered in the bottom dock of the editor. */
+/** The three editing workspaces shown above the tool shortcuts. */
+enum class EditorPanel { VIDEO, AUDIO, COMMON }
+
 private data class DockEntry(
     val tool: Tool,
     val labelRes: Int,
     val icon: ImageVector,
+    val panel: EditorPanel,
 )
 
-/**
- * Every tool of the editor.
- *
- * The list is laid out on two rows of six so that all of them stay visible: a tool
- * that has to be discovered by scrolling is a tool that does not exist for most of
- * the users.
- */
 private val dockEntries = listOf(
-    DockEntry(Tool.MEDIA, R.string.tool_media, Icons.Default.OndemandVideo),
-    DockEntry(Tool.AUDIO, R.string.tool_audio, Icons.Default.MusicNote),
-    DockEntry(Tool.TEXT, R.string.tool_text, Icons.Default.TextFields),
-    DockEntry(Tool.STICKER, R.string.tool_sticker, Icons.Default.EmojiEmotions),
-    DockEntry(Tool.FILTER, R.string.tool_filter, Icons.Default.FilterAlt),
-    DockEntry(Tool.EFFECT, R.string.tool_effect, Icons.Default.AutoAwesome),
-    DockEntry(Tool.ADJUST, R.string.tool_adjust, Icons.Default.Adjust),
-    DockEntry(Tool.TRANSITION, R.string.tool_transition, Icons.Default.Autorenew),
-    DockEntry(Tool.SPEED, R.string.tool_speed, Icons.Default.Speed),
-    DockEntry(Tool.CANVAS, R.string.tool_canvas, Icons.Default.AspectRatio),
-    DockEntry(Tool.CROP, R.string.tool_crop, Icons.Default.Crop),
-    DockEntry(Tool.KEYFRAME, R.string.tool_keyframe, Icons.Default.Videocam),
+    DockEntry(Tool.MEDIA, R.string.tool_media, Icons.Default.OndemandVideo, EditorPanel.VIDEO),
+    DockEntry(Tool.FILTER, R.string.tool_filter, Icons.Default.FilterAlt, EditorPanel.VIDEO),
+    DockEntry(Tool.EFFECT, R.string.tool_effect, Icons.Default.AutoAwesome, EditorPanel.VIDEO),
+    DockEntry(Tool.ADJUST, R.string.tool_adjust, Icons.Default.Adjust, EditorPanel.VIDEO),
+    DockEntry(Tool.TRANSITION, R.string.tool_transition, Icons.Default.Autorenew, EditorPanel.VIDEO),
+    DockEntry(Tool.SPEED, R.string.tool_speed, Icons.Default.Speed, EditorPanel.VIDEO),
+    DockEntry(Tool.CANVAS, R.string.tool_canvas, Icons.Default.AspectRatio, EditorPanel.VIDEO),
+    DockEntry(Tool.CROP, R.string.tool_crop, Icons.Default.Crop, EditorPanel.VIDEO),
+    DockEntry(Tool.KEYFRAME, R.string.tool_keyframe, Icons.Default.Videocam, EditorPanel.VIDEO),
+    DockEntry(Tool.AUDIO, R.string.tool_audio, Icons.Default.MusicNote, EditorPanel.AUDIO),
+    DockEntry(Tool.TEXT, R.string.tool_text, Icons.Default.TextFields, EditorPanel.COMMON),
+    DockEntry(Tool.STICKER, R.string.tool_sticker, Icons.Default.EmojiEmotions, EditorPanel.COMMON),
 )
 
-private const val TOOLS_PER_ROW = 6
+private val panelLabels = listOf(
+    EditorPanel.VIDEO to "الفيديو",
+    EditorPanel.AUDIO to "الصوت",
+    EditorPanel.COMMON to "أدوات مشتركة",
+)
 
 /**
- * The tool bar at the bottom of the editor.
- *
- * Every entry opens the matching tool panel; tapping the active entry closes it.
+ * Three clear workspaces. Selecting a workspace filters its tools without
+ * disturbing the preview or the shared timeline.
  */
 @Composable
 fun DockBar(
     activeTool: Tool?,
+    activePanel: EditorPanel,
+    onPanelSelect: (EditorPanel) -> Unit,
     onSelect: (Tool) -> Unit,
 ) {
     Column {
-        dockEntries.chunked(TOOLS_PER_ROW).forEach { row ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                row.forEach { entry ->
-                    ToolButton(
-                        entry = entry,
-                        selected = activeTool == entry.tool,
-                        onClick = { onSelect(entry.tool) },
-                        modifier = Modifier.weight(1f),
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            panelLabels.forEach { (panel, label) ->
+                val selected = activePanel == panel
+                Box(
+                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
+                        .background(if (selected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable { onPanelSelect(panel) }
+                        .padding(vertical = 11.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                     )
                 }
             }
         }
+        val entries = dockEntries.filter { it.panel == activePanel }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+        ) {
+            entries.forEach { entry ->
+                ToolButton(
+                    entry = entry,
+                    selected = activeTool == entry.tool,
+                    onClick = { onSelect(entry.tool) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
+            modifier = Modifier.fillMaxWidth().height(1.dp)
                 .background(MaterialTheme.colorScheme.surfaceVariant),
         )
     }
@@ -118,21 +135,15 @@ private fun ToolButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val label = stringResource(entry.labelRes)
+    val label = androidx.compose.ui.res.stringResource(entry.labelRes)
     Column(
-        modifier = modifier
-            .clickable { onClick() }
-            .padding(vertical = 4.dp),
+        modifier = modifier.clickable(onClick = onClick).padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(
-                    if (selected) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.surfaceVariant,
-                ),
+            modifier = Modifier.size(36.dp).clip(CircleShape)
+                .background(if (selected) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
@@ -149,7 +160,7 @@ private fun ToolButton(
             textAlign = TextAlign.Center,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
             color = if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurfaceVariant,
+                else MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
         )
     }
@@ -164,12 +175,9 @@ internal fun ToolChip(
     modifier: Modifier = Modifier,
 ) {
     Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(
-                if (selected) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.surfaceVariant,
-            )
+        modifier = modifier.clip(RoundedCornerShape(10.dp))
+            .background(if (selected) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.surfaceVariant)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
