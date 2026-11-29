@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
 import androidx.compose.ui.res.stringResource
@@ -50,6 +52,7 @@ import com.zaitxcode.opencut.R
 import com.zaitxcode.opencut.core.media.DeviceMedia
 import com.zaitxcode.opencut.core.media.DeviceMediaItem
 import com.zaitxcode.opencut.core.media.MediaKind
+import com.zaitxcode.opencut.core.media.AudioWaveform
 import com.zaitxcode.opencut.core.model.Adjustment
 import com.zaitxcode.opencut.core.model.KeyframeKind
 import com.zaitxcode.opencut.core.model.Project
@@ -97,7 +100,7 @@ fun PanelHost(
     ) {
         when (tool) {
             Tool.MEDIA -> MediaPanel(viewModel)
-            Tool.AUDIO -> AudioPanel(selectedSegment, viewModel)
+            Tool.AUDIO -> AudioPanel(project, selectedSegment, viewModel)
             Tool.TEXT -> TextPanel(project, selectedSegment, viewModel)
             Tool.STICKER -> StickerPanel(viewModel)
             Tool.FILTER -> FilterPanel(selectedSegment, viewModel)
@@ -299,10 +302,24 @@ private fun DeviceMediaSheet(
 // ------------------------------------------------------------------ audio ---
 
 @Composable
-private fun AudioPanel(selectedSegment: Segment?, viewModel: EditorViewModel) {
+private fun AudioPanel(project: Project, selectedSegment: Segment?, viewModel: EditorViewModel) {
     val audioLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri -> uri?.let { viewModel.importMedia(listOf(it)) } }
+
+    val audioMaterial = selectedSegment?.let { project.materials.find(it.materialId) }
+    val audioPath = audioMaterial?.takeIf { it.isAudio }?.path
+    var waveform by remember(audioPath) { mutableStateOf<List<Float>>(emptyList()) }
+    var waveformLoading by remember(audioPath) { mutableStateOf(false) }
+
+    LaunchedEffect(audioPath) {
+        waveform = emptyList()
+        if (!audioPath.isNullOrBlank()) {
+            waveformLoading = true
+            waveform = withContext(Dispatchers.IO) { AudioWaveform.read(audioPath) }
+            waveformLoading = false
+        }
+    }
 
     Column {
         PanelTitle(stringResource(R.string.tool_audio))
@@ -319,6 +336,33 @@ private fun AudioPanel(selectedSegment: Segment?, viewModel: EditorViewModel) {
         if (selectedSegment == null) {
             Hint(stringResource(R.string.hint_select_layer))
             return@Column
+        }
+        if (audioMaterial?.isAudio == true) {
+            if (waveform.isNotEmpty()) {
+                Canvas(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(44.dp),
+                ) {
+                    val mid = size.height / 2f
+                    val step = size.width / waveform.size.coerceAtLeast(1)
+                    waveform.forEachIndexed { index, peak ->
+                        val half = (peak * size.height * 0.46f).coerceAtLeast(1.5f)
+                        val x = index * step + step / 2f
+                        drawLine(
+                            color = MaterialTheme.colorScheme.primary,
+                            start = androidx.compose.ui.geometry.Offset(x, mid - half),
+                            end = androidx.compose.ui.geometry.Offset(x, mid + half),
+                            strokeWidth = (step * 0.62f).coerceAtLeast(1f),
+                        )
+                    }
+                }
+            } else {
+                Hint(
+                    stringResource(
+                        if (waveformLoading) R.string.audio_waveform_loading
+                        else R.string.audio_waveform_unavailable,
+                    ),
+                )
+            }
         }
         LabeledSlider(
             label = stringResource(R.string.audio_volume),
