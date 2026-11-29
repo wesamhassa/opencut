@@ -449,7 +449,7 @@ private fun TextPanel(
                             singleLine = true,
                             modifier = Modifier.width(92.dp),
                         )
-                        ToolChip(label = stringResource(R.string.text_add), selected = false, onClick = {
+                        ToolChip(label = stringResource(R.string.quran_save_timing), selected = false, onClick = {
                             val start = startMs.toLongOrNull()
                             val end = endMs.toLongOrNull()
                             if (start != null && end != null && end > start) {
