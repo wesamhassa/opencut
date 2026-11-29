@@ -34,6 +34,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -221,6 +222,18 @@ private fun WeCutHome() {
                     onValueChange = { projectName = it },
                     label = { Text("اسم المشروع") },
                     singleLine = true,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White,
+                        unfocusedTextColor = Color.White,
+                        disabledTextColor = Muted,
+                        cursorColor = Accent,
+                        focusedBorderColor = Accent,
+                        unfocusedBorderColor = Muted,
+                        focusedLabelColor = Accent,
+                        unfocusedLabelColor = Muted,
+                        focusedContainerColor = Panel,
+                        unfocusedContainerColor = Panel,
+                    ),
                 )
             },
             confirmButton = {
