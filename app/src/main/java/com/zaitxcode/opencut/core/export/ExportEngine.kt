@@ -112,6 +112,7 @@ class ExportEngine(private val context: Context) {
 
         val decoders = HashMap<String, com.zaitxcode.opencut.core.render.VideoDecoder>()
         val textures = HashMap<String, Int>()
+        val captionCueIndices = HashMap<String, Int>()
         // LUT ids are owned by the GL context that created them, so the exporter keeps
         // its own cache instead of reusing the preview's.
         val lutTextures = HashMap<com.zaitxcode.opencut.core.render.LutFactory.Look, Int>()
@@ -162,10 +163,29 @@ class ExportEngine(private val context: Context) {
                         }
                     }
 
-                    else -> textures.getOrPut(layer.segmentId) {
-                        com.zaitxcode.opencut.core.render.GlUtil.createTextureFromBitmap(
-                            com.zaitxcode.opencut.core.render.LayerBitmaps.render(layer),
-                        )
+                    else -> {
+                        val caption = layer.quranCaption
+                        if (caption == null) {
+                            textures.getOrPut(layer.segmentId) {
+                                com.zaitxcode.opencut.core.render.GlUtil.createTextureFromBitmap(
+                                    com.zaitxcode.opencut.core.render.LayerBitmaps.render(layer),
+                                )
+                            }
+                        } else {
+                            val localUs = ((playheadUs - layer.targetStartUs) * layer.speed).toLong().coerceAtLeast(0L)
+                            val cueIndex = caption.words.indexOfFirst { localUs >= it.startUs && localUs < it.endUs }
+                            if (captionCueIndices[layer.segmentId] != cueIndex || !textures.containsKey(layer.segmentId)) {
+                                textures.remove(layer.segmentId)?.let { oldTexture ->
+                                    GLES20.glDeleteTextures(1, intArrayOf(oldTexture), 0)
+                                }
+                                captionCueIndices[layer.segmentId] = cueIndex
+                                textures[layer.segmentId] =
+                                    com.zaitxcode.opencut.core.render.GlUtil.createTextureFromBitmap(
+                                        com.zaitxcode.opencut.core.render.LayerBitmaps.render(layer, cueIndex),
+                                    )
+                            }
+                            textures[layer.segmentId]
+                        }
                     }
                 } ?: continue
                 val look = com.zaitxcode.opencut.core.render.LutFactory.lookOf(layer.filter)
