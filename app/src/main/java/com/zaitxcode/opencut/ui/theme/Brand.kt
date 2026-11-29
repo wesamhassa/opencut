@@ -95,7 +95,7 @@ fun BrandWordmark(
     modifier: Modifier = Modifier,
 ) {
     Text(
-        text = "OpenCut",
+        text = stringResource(R.string.brand_name),
         modifier = modifier,
         color = tint,
         fontSize = fontSize.sp,
