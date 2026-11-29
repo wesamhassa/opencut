@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">OpenCut</string>
+    <string name="app_name">وسام</string>
+    <string name="brand_name">وسام</string>
 
     <!-- Home -->
     <string name="home_title">المشاريع</string>
@@ -15,7 +16,7 @@
     <string name="home_account">الحساب</string>
 
     <!-- Onboarding -->
-    <string name="onboarding_title">OpenCut</string>
+    <string name="onboarding_title">وسام</string>
     <string name="onboarding_subtitle">محرر فيديو مفتوح المصدر</string>
     <string name="onboarding_free_title">كل شيء مجاني</string>
     <string name="onboarding_free_body">بلا اشتراك، بلا رصيد، وبلا علامة مائية.</string>
