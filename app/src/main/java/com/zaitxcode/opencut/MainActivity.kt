@@ -103,13 +103,19 @@ private fun WeCutApp() {
     val videoPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            activeProject = activeProject?.copy(video = uri, clips = emptyList()) ?: ProjectItem(name = "مشروع جديد", video = uri)
+            activeProject = (activeProject?.copy(video = uri, clips = emptyList()) ?: ProjectItem(name = "مشروع جديد", video = uri)).also { updated ->
+                val index = projects.indexOfFirst { it.id == updated.id }
+                if (index >= 0) projects[index] = updated else projects.add(0, updated)
+            }
         }
     }
     val audioPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            activeProject = activeProject?.copy(audio = uri)
+            activeProject = activeProject?.copy(audio = uri)?.also { updated ->
+                val index = projects.indexOfFirst { it.id == updated.id }
+                if (index >= 0) projects[index] = updated else projects.add(0, updated)
+            }
         }
     }
 
