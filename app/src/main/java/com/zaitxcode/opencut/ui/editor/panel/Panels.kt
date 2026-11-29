@@ -98,7 +98,7 @@ fun PanelHost(
         when (tool) {
             Tool.MEDIA -> MediaPanel(viewModel)
             Tool.AUDIO -> AudioPanel(selectedSegment, viewModel)
-            Tool.TEXT -> TextPanel(viewModel)
+            Tool.TEXT -> TextPanel(project, selectedSegment, viewModel)
             Tool.STICKER -> StickerPanel(viewModel)
             Tool.FILTER -> FilterPanel(selectedSegment, viewModel)
             Tool.EFFECT -> EffectPanel(selectedSegment, viewModel)
@@ -341,11 +341,20 @@ private fun AudioPanel(selectedSegment: Segment?, viewModel: EditorViewModel) {
 
 // ------------------------------------------------------------------- text ---
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TextPanel(viewModel: EditorViewModel) {
+private fun TextPanel(
+    project: Project,
+    selectedSegment: Segment?,
+    viewModel: EditorViewModel,
+) {
     var text by remember { mutableStateOf("") }
     var surah by remember { mutableStateOf("1") }
     var ayah by remember { mutableStateOf("1") }
+    var showCueEditor by remember { mutableStateOf(false) }
+    val selectedMaterial = selectedSegment?.let { project.materials.find(it.materialId) }
+    val caption = selectedMaterial?.quranCaption
+
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         PanelTitle(stringResource(R.string.tool_text))
         Row(
@@ -383,7 +392,79 @@ private fun TextPanel(viewModel: EditorViewModel) {
                 }
             })
         }
-        Hint(stringResource(R.string.quran_caption_hint))
+        if (caption != null && selectedSegment != null) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.quran_timing_words, caption.words.size),
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                ToolChip(
+                    label = stringResource(R.string.quran_edit_timing),
+                    selected = false,
+                    onClick = { showCueEditor = true },
+                )
+            }
+        } else {
+            Hint(stringResource(R.string.quran_caption_hint))
+        }
+    }
+
+    if (showCueEditor && caption != null && selectedSegment != null) {
+        ModalBottomSheet(onDismissRequest = { showCueEditor = false }) {
+            Column(
+                modifier = Modifier.fillMaxWidth().height(520.dp)
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(stringResource(R.string.quran_timing_title), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.quran_timing_units), style = MaterialTheme.typography.bodySmall)
+                caption.words.forEachIndexed { index, cue ->
+                    var startMs by remember(selectedSegment.id, cue.startUs) {
+                        mutableStateOf((cue.startUs / 1_000L).toString())
+                    }
+                    var endMs by remember(selectedSegment.id, cue.endUs) {
+                        mutableStateOf((cue.endUs / 1_000L).toString())
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(cue.text, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        OutlinedTextField(
+                            value = startMs,
+                            onValueChange = { startMs = it.filter(Char::isDigit).take(7) },
+                            label = { Text(stringResource(R.string.quran_start_ms)) },
+                            singleLine = true,
+                            modifier = Modifier.width(92.dp),
+                        )
+                        OutlinedTextField(
+                            value = endMs,
+                            onValueChange = { endMs = it.filter(Char::isDigit).take(7) },
+                            label = { Text(stringResource(R.string.quran_end_ms)) },
+                            singleLine = true,
+                            modifier = Modifier.width(92.dp),
+                        )
+                        ToolChip(label = stringResource(R.string.text_add), selected = false, onClick = {
+                            val start = startMs.toLongOrNull()
+                            val end = endMs.toLongOrNull()
+                            if (start != null && end != null && end > start) {
+                                viewModel.updateQuranWordCue(
+                                    selectedSegment.id,
+                                    index,
+                                    start * 1_000L,
+                                    end * 1_000L,
+                                )
+                            }
+                        })
+                    }
+                }
+            }
+        }
     }
 }
 
