@@ -100,6 +100,13 @@
     <string name="quran_ayah">الآية</string>
     <string name="quran_add_caption">إضافة آية</string>
     <string name="quran_caption_hint">تُضاف بطاقة الآية لمدة 5 ثوانٍ عند مؤشر التشغيل، مع حفظ مرجع السورة والآية وتقسيم أولي للكلمات. اضبط التوقيت يدويًا وفق التلاوة.</string>
+    <string name="quran_edit_timing">ضبط التوقيت</string>
+    <string name="quran_timing_title">توقيت كلمات الآية</string>
+    <string name="quran_timing_units">أدخل بداية ونهاية كل كلمة بالمللي ثانية من بداية المقطع الصوتي</string>
+    <string name="quran_timing_words">عدد الكلمات: %1$d</string>
+    <string name="quran_start_ms">البداية ms</string>
+    <string name="quran_end_ms">النهاية ms</string>
+    <string name="quran_save_timing">حفظ</string>
 
     <!-- Stickers -->
     <string name="sticker_circle">دائرة</string>
