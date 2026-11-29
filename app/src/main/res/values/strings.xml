@@ -100,6 +100,13 @@
     <string name="quran_ayah">Ayah</string>
     <string name="quran_add_caption">Add verse</string>
     <string name="quran_caption_hint">Adds a 5-second verse caption at the playhead with surah/ayah metadata and evenly seeded word cues. Adjust timing manually against the recitation.</string>
+    <string name="quran_edit_timing">Edit timing</string>
+    <string name="quran_timing_title">Verse word timing</string>
+    <string name="quran_timing_units">Enter each word's start and end in milliseconds from the source clip start</string>
+    <string name="quran_timing_words">Words: %1$d</string>
+    <string name="quran_start_ms">Start ms</string>
+    <string name="quran_end_ms">End ms</string>
+    <string name="quran_save_timing">Save</string>
 
     <!-- Stickers -->
     <string name="sticker_circle">Circle</string>
