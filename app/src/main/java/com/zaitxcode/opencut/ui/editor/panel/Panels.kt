@@ -292,7 +292,7 @@ private fun DeviceMediaSheet(
                             Text(
                                 text = stringResource(R.string.media_add),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
+                                color = waveformColor,
                             )
                         }
                     }
@@ -312,6 +312,8 @@ private fun AudioPanel(project: Project, selectedSegment: Segment?, viewModel: E
 
     val audioMaterial = selectedSegment?.let { project.materials.find(it.materialId) }
     val audioPath = audioMaterial?.takeIf { it.isAudio }?.path
+    val waveformColor = MaterialTheme.colorScheme.primary
+    val playheadColor = MaterialTheme.colorScheme.error
     var waveform by remember(audioPath) { mutableStateOf<List<Float>>(emptyList()) }
     var waveformLoading by remember(audioPath) { mutableStateOf(false) }
 
@@ -370,7 +372,7 @@ private fun AudioPanel(project: Project, selectedSegment: Segment?, viewModel: E
                             selectedSegment.target.duration.toFloat()
                         val cursorX = size.width * progress
                         drawLine(
-                            color = MaterialTheme.colorScheme.error,
+                            color = playheadColor,
                             start = androidx.compose.ui.geometry.Offset(cursorX, 0f),
                             end = androidx.compose.ui.geometry.Offset(cursorX, size.height),
                             strokeWidth = 2.dp.toPx(),
