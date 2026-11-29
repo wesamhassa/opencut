@@ -311,19 +311,38 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
      * The extension is kept so that the decoders and the bitmap loader recognise
      * the copied file.
      */
-    private fun copyIntoStorage(app: Application, uri: Uri): Uri = runCatching {
+    private fun copyIntoStorage(app: Application, uri: Uri): Uri {
         val dir = File(app.filesDir, "media").apply { mkdirs() }
         val mime = app.contentResolver.getType(uri).orEmpty()
-        val extension = extensionFor(mime) ?: uri.lastPathSegment
-            ?.substringAfterLast('.', "")
-            ?.takeIf { it.length in 1..5 }
-            ?: "bin"
+        val displayName = runCatching {
+            app.contentResolver.query(
+                uri,
+                arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
+        val sourceName = displayName ?: uri.lastPathSegment.orEmpty()
+        val sourceExtension = sourceName.substringAfterLast('.', "").lowercase()
+            .takeIf { it.length in 1..5 && it.all(Char::isLetterOrDigit) }
+        val extension = extensionFor(mime) ?: sourceExtension ?: "bin"
         val target = File(dir, UUID.randomUUID().toString() + "." + extension)
-        app.contentResolver.openInputStream(uri)?.use { input ->
-            target.outputStream().use { output -> input.copyTo(output) }
-        } ?: return uri
-        Uri.fromFile(target)
-    }.getOrDefault(uri)
+        try {
+            val input = app.contentResolver.openInputStream(uri)
+                ?: throw IllegalArgumentException("Cannot open the selected media file")
+            input.use { stream ->
+                target.outputStream().use { output -> stream.copyTo(output) }
+            }
+            if (target.length() == 0L) throw IllegalArgumentException("The selected media file is empty")
+            return Uri.fromFile(target)
+        } catch (error: Exception) {
+            target.delete()
+            throw error
+        }
+    }
 
     /** Maps a mime type onto the file extension the decoders expect. */
     private fun extensionFor(mime: String): String? = when {
