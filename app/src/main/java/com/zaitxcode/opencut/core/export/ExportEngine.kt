@@ -172,7 +172,7 @@ class ExportEngine(private val context: Context) {
                                 )
                             }
                         } else {
-                            val localUs = ((playheadUs - layer.targetStartUs) * layer.speed).toLong().coerceAtLeast(0L)
+                            val localUs = (layer.sourceStartUs + ((playheadUs - layer.targetStartUs) * layer.speed).toLong()).coerceAtLeast(0L)
                             val cueIndex = caption.words.indexOfFirst { localUs >= it.startUs && localUs < it.endUs }
                             if (captionCueIndices[layer.segmentId] != cueIndex || !textures.containsKey(layer.segmentId)) {
                                 textures.remove(layer.segmentId)?.let { oldTexture ->
