@@ -120,14 +120,18 @@ object MediaProbe {
         }
 
         if (durationUs == 0L) durationUs = extractorDuration
-        if (durationUs == 0L && width == 0 && height == 0) return null
 
+        val extension = uri.lastPathSegment?.substringAfterLast('.', "")?.lowercase().orEmpty()
+        val audioByExtension = extension in setOf("mp3", "m4a", "aac", "wav", "ogg", "flac", "opus", "amr")
         val kind = when {
             hasVideo -> MediaKind.VIDEO
-            hasAudio -> MediaKind.AUDIO
-            mime.startsWith("audio/") -> MediaKind.AUDIO
-            else -> MediaKind.IMAGE
+            hasAudio || mime.startsWith("audio/") || audioByExtension -> MediaKind.AUDIO
+            mime.startsWith("image/") || looksLikeImage(uri) -> MediaKind.IMAGE
+            else -> return null
         }
+        // Some document providers omit duration metadata for readable audio files.
+        if (durationUs <= 0L && kind == MediaKind.AUDIO) durationUs = 1_000_000L
+        if (durationUs <= 0L && width == 0 && height == 0) return null
 
         val swap = rotation == 90 || rotation == 270
         return MediaInfo(
