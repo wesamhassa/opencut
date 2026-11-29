@@ -19,6 +19,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,14 +32,19 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.zaitxcode.opencut.core.model.MaterialKind
+import com.zaitxcode.opencut.core.model.TrackType
+import com.zaitxcode.opencut.core.media.AudioWaveform
 import com.zaitxcode.opencut.core.model.Project
 import com.zaitxcode.opencut.core.model.Segment
 import kotlin.math.max
 import kotlin.math.roundToLong
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.res.stringResource
 import com.zaitxcode.opencut.R
 
@@ -74,6 +80,17 @@ fun TimelineView(
     val visibleDurationUs = max(project.durationUs, 5_000_000L)
     var trackWidthPx by remember { mutableStateOf(0f) }
     var dragState by remember { mutableStateOf<DragState?>(null) }
+    var audioWaveforms by remember { mutableStateOf<Map<String, List<Float>>>(emptyMap()) }
+
+    LaunchedEffect(project.tracks, project.materials.audios) {
+        val audioSegments = project.tracks.filter { it.type == TrackType.AUDIO }.flatMap { it.segments }
+        audioWaveforms = withContext(Dispatchers.IO) {
+            audioSegments.mapNotNull { segment ->
+                val material = project.materials.find(segment.materialId) ?: return@mapNotNull null
+                segment.id to AudioWaveform.read(material.path, bucketCount = 96)
+            }.toMap()
+        }
+    }
 
     val trackHeightPx = with(density) { TRACK_HEIGHT.toPx() }
     val pxPerSecond = with(density) { 120.dp.toPx() }.coerceAtLeast(1f)
@@ -208,7 +225,7 @@ fun TimelineView(
                     },
             ) {
                 trackWidthPx = size.width
-                drawTracks(project, pxPerSecond, selectedSegmentId, dragState)
+                drawTracks(project, pxPerSecond, selectedSegmentId, dragState, audioWaveforms)
             }
         }
     }
@@ -289,15 +306,31 @@ private fun DrawScope.drawTracks(
     pxPerSecond: Float,
     selectedSegmentId: String?,
     dragState: DragState?,
+    audioWaveforms: Map<String, List<Float>>,
 ) {
     val trackHeight = size.height / project.tracks.size.coerceAtLeast(1)
     project.tracks.forEachIndexed { index, track ->
         val top = index * trackHeight
         drawRect(
-            color = Color.White.copy(alpha = 0.03f),
+            color = if (track.type == TrackType.AUDIO) Color(0x142EAD72) else Color.White.copy(alpha = 0.03f),
             topLeft = Offset(0f, top),
             size = Size(size.width, trackHeight),
         )
+        val trackLabel = when (track.type) {
+            TrackType.AUDIO -> "الصوت"
+            TrackType.VIDEO -> "الفيديو"
+            TrackType.TEXT -> "النص"
+            TrackType.OVERLAY -> "طبقة"
+            TrackType.STICKER -> "ملصق"
+            TrackType.EFFECT -> "مؤثر"
+            TrackType.CANVAS -> "الخلفية"
+        }
+        val labelPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = if (track.type == TrackType.AUDIO) android.graphics.Color.rgb(120, 230, 170) else android.graphics.Color.LTGRAY
+            textSize = 11.dp.toPx()
+            alpha = 210
+        }
+        drawContext.canvas.nativeCanvas.drawText(trackLabel, 8.dp.toPx(), top + 15.dp.toPx(), labelPaint)
         track.segments.forEach { segment ->
             val drag = dragState?.takeIf { it.segmentId == segment.id }
             val dragging = drag != null
@@ -336,6 +369,30 @@ private fun DrawScope.drawTracks(
                 size = Size(width, trackHeight - 8f),
                 cornerRadius = CornerRadius(6f, 6f),
             )
+            if (material?.kind == MaterialKind.AUDIO) {
+                val peaks = audioWaveforms[segment.id].orEmpty()
+                if (peaks.isNotEmpty() && width > 12f) {
+                    val mid = top + trackHeight * 0.58f
+                    val step = width / peaks.size
+                    peaks.forEachIndexed { peakIndex, peak ->
+                        val half = (peak * trackHeight * 0.28f).coerceAtLeast(1f)
+                        val x = left + peakIndex * step + step / 2f
+                        drawLine(
+                            color = Color.White.copy(alpha = 0.88f),
+                            start = Offset(x, mid - half),
+                            end = Offset(x, mid + half),
+                            strokeWidth = step.coerceAtMost(2.2f).coerceAtLeast(1f),
+                        )
+                    }
+                } else {
+                    val titlePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                        color = android.graphics.Color.WHITE
+                        textSize = 10.dp.toPx()
+                        alpha = 220
+                    }
+                    drawContext.canvas.nativeCanvas.drawText(material.name.take(22), left + 7.dp.toPx(), top + trackHeight * 0.68f, titlePaint)
+                }
+            }
             if (selected) {
                 drawRoundRect(
                     color = Color.White,
