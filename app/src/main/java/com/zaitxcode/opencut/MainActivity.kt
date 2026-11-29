@@ -210,6 +210,8 @@ private fun EditorScreen(
     var position by remember { mutableIntStateOf(0) }
     var isPlaying by remember { mutableStateOf(false) }
     var videoView by remember { mutableStateOf<VideoView?>(null) }
+    val splitPoints = remember(project.video) { mutableStateListOf<Int>() }
+    var splitMessage by remember { mutableStateOf("حرّك المؤشر إلى موضع القطع ثم اضغط تقسيم") }
 
     LaunchedEffect(isPlaying, duration) {
         while (isPlaying && duration > 0) {
@@ -277,13 +279,17 @@ private fun EditorScreen(
         Text("الخط الزمني", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(top = 8.dp))
         Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
             Column(Modifier.padding(14.dp)) {
-                Text(if (project.video == null) "مسار الفيديو · فارغ" else "مسار الفيديو · مقطع واحد", color = Accent, fontSize = 13.sp)
+                Text(if (project.video == null) "مسار الفيديو · فارغ" else "مسار الفيديو · ${splitPoints.size + 1} مقاطع", color = Accent, fontSize = 13.sp)
                 if (duration > 0) {
                     Slider(value = position.toFloat().coerceIn(0f, duration.toFloat()), onValueChange = { position = it.toInt(); videoView?.seekTo(position) }, valueRange = 0f..duration.toFloat())
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         Text("00:00", color = Muted, fontSize = 11.sp)
                         Text("موضع التشغيل " + formatTime(position), color = Color.White, fontSize = 11.sp)
                         Text(formatTime(duration), color = Muted, fontSize = 11.sp)
+                    }
+                    if (splitPoints.isNotEmpty()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text("نقاط التقسيم: " + splitPoints.joinToString("  |  ") { formatTime(it) }, color = Accent, fontSize = 11.sp)
                     }
                 } else {
                     Box(Modifier.fillMaxWidth().height(34.dp).background(Color(0xFF292B31), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
@@ -295,11 +301,31 @@ private fun EditorScreen(
             }
         }
 
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onPickVideo, modifier = Modifier.weight(1f)) { Text("إضافة فيديو", color = Color.White) }
             OutlinedButton(onClick = onPickAudio, modifier = Modifier.weight(1f)) { Text("إضافة صوت", color = Color.White) }
         }
-        Text("هذه المرحلة تدعم معاينة الفيديو والتنقل في المقطع. القص والتصدير سيأتيان بعد تثبيت الأساس.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 10.dp))
+        Button(
+            onClick = {
+                val validPosition = position > 0 && position < duration
+                val farFromExisting = splitPoints.none { kotlin.math.abs(it - position) < 300 }
+                if (validPosition && farFromExisting) {
+                    splitPoints.add(position)
+                    splitPoints.sort()
+                    splitMessage = "تم تسجيل نقطة تقسيم عند ${formatTime(position)}"
+                } else {
+                    splitMessage = if (!validPosition) "حرّك المؤشر إلى داخل المقطع أولًا" else "توجد نقطة تقسيم قريبة من هذا الموضع"
+                }
+            },
+            enabled = project.video != null && duration > 0,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(48.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AppBg),
+            shape = RoundedCornerShape(13.dp),
+        ) {
+            Icon(Icons.Default.ContentCut, contentDescription = null)
+            Text("  تقسيم عند موضع التشغيل", fontWeight = FontWeight.Bold)
+        }
+        Text(splitMessage + " · التقسيم حاليًا علامة تحرير غير إتلافية، وليس ملفًا مقصوصًا بعد.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
     }
 }
 
