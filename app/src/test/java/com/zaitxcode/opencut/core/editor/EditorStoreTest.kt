@@ -174,11 +174,11 @@ class EditorStoreTest {
         val material = store.project.materials.find(segment.materialId)!!
         val original = material.quranCaption!!.words
 
-        store.updateQuranWordCue(segmentId, 1, 1_600_000L, 2_100_000L)
+        store.updateQuranWordCue(segmentId, 1, 1_000_000L, 1_500_000L)
         val updated = store.project.materials.find(segment.materialId)!!.quranCaption!!.words
 
-        assertEquals(1_600_000L, updated[1].startUs)
-        assertEquals(2_100_000L, updated[1].endUs)
+        assertEquals(1_000_000L, updated[1].startUs)
+        assertEquals(1_500_000L, updated[1].endUs)
         assertTrue(updated[0].endUs <= updated[1].startUs)
         assertTrue(updated[1].endUs <= updated[2].startUs)
         assertEquals(original[0], updated[0])
