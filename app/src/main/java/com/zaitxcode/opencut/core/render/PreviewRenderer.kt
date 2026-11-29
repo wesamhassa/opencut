@@ -14,6 +14,7 @@ import com.zaitxcode.opencut.core.model.Clip
 import com.zaitxcode.opencut.core.model.FilterSpec
 import com.zaitxcode.opencut.core.model.MaterialKind
 import com.zaitxcode.opencut.core.model.Project
+import com.zaitxcode.opencut.core.model.QuranCaption
 import com.zaitxcode.opencut.core.model.TrackType
 import java.util.concurrent.ConcurrentHashMap
 import javax.microedition.khronos.egl.EGLConfig
@@ -38,6 +39,7 @@ data class RenderLayer(
     val targetStartUs: Long,
     val targetDurationUs: Long,
     val speed: Float,
+    val quranCaption: QuranCaption? = null,
 )
 
 enum class LayerKind {
@@ -72,6 +74,7 @@ class PreviewRenderer(private val context: Context) {
 
     private val decoders = ConcurrentHashMap<String, VideoDecoder>()
     private val textures = ConcurrentHashMap<String, Int>()
+    private val captionCueIndices = ConcurrentHashMap<String, Int>()
     private val composer = FrameComposer()
 
     fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -139,8 +142,23 @@ class PreviewRenderer(private val context: Context) {
         }
 
         LayerKind.IMAGE, LayerKind.TEXT, LayerKind.STICKER -> {
-            textures.getOrPut(layer.segmentId) {
-                GlUtil.createTextureFromBitmap(LayerBitmaps.render(layer))
+            val caption = layer.quranCaption
+            if (caption == null) {
+                textures.getOrPut(layer.segmentId) {
+                    GlUtil.createTextureFromBitmap(LayerBitmaps.render(layer))
+                }
+            } else {
+                val localUs = ((state.playheadUs - layer.targetStartUs) * layer.speed).toLong().coerceAtLeast(0L)
+                val cueIndex = caption.words.indexOfFirst { localUs >= it.startUs && localUs < it.endUs }
+                val previousCue = captionCueIndices[layer.segmentId]
+                if (previousCue != cueIndex || !textures.containsKey(layer.segmentId)) {
+                    textures.remove(layer.segmentId)?.let { oldTexture ->
+                        GLES20.glDeleteTextures(1, intArrayOf(oldTexture), 0)
+                    }
+                    captionCueIndices[layer.segmentId] = cueIndex
+                    textures[layer.segmentId] = GlUtil.createTextureFromBitmap(LayerBitmaps.render(layer, cueIndex))
+                }
+                textures[layer.segmentId]
             }
         }
     }
@@ -161,6 +179,7 @@ class PreviewRenderer(private val context: Context) {
         decoders.values.forEach { runCatching { it.release() } }
         decoders.clear()
         textures.clear()
+        captionCueIndices.clear()
     }
 
     companion object {
@@ -230,6 +249,7 @@ class PreviewRenderer(private val context: Context) {
                         targetStartUs = segment.target.start,
                         targetDurationUs = segment.target.duration,
                         speed = segment.speed,
+                        quranCaption = material.quranCaption,
                     )
                 }
                 layers += applyTransitions(project, track.segments, trackLayers, playheadUs)
