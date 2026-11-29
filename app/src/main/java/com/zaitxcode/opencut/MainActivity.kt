@@ -198,8 +198,6 @@ private fun HomeScreen(
     }
 }
 
-@Composable
-
 private data class ClipSegment(val id: Int, val startMs: Int, val endMs: Int)
 
 @Composable
