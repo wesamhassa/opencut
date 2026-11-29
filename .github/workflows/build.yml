@@ -24,8 +24,6 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      # GitHub-hosted Ubuntu runners already include the Android SDK.
-      # The setup-android action requests the retired SDK package "tools".
       - name: Add Android SDK tools to PATH
         run: |
           echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
@@ -37,9 +35,6 @@ jobs:
       - name: Install Android platform and build tools
         run: |
           sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
-          # API 37 is published by Google as android-37.0, while this project
-          # currently declares compileSdk = 37 (android-37). Provide the
-          # directory alias expected by the Android Gradle Plugin.
           if [ ! -e "$ANDROID_HOME/platforms/android-37" ]; then
             ln -s "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
           fi
@@ -58,8 +53,43 @@ jobs:
           path: app/build/reports/tests/testDebugUnitTest/
           if-no-files-found: ignore
 
-      - name: Upload APK
+      - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: opencut-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      # A release APK is produced only when the repository owner configures
+      # the signing secrets. The private keystore is never committed.
+      - name: Configure release signing
+        id: signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Release signing secrets are not configured; skipping signed release."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/wesam-release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/wesam-release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - name: Assemble signed release APK
+        if: steps.signing.outputs.configured == 'true'
+        run: ./gradlew :app:assembleRelease --no-daemon
+
+      - name: Upload signed release APK
+        if: steps.signing.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: wesam-release
+          path: app/build/outputs/apk/release/app-release.apk
