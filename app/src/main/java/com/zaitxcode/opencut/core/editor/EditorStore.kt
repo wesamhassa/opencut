@@ -98,8 +98,13 @@ class EditorStore(initial: Project) {
                 source = TimeRange(0L, material.durationUs),
                 target = TimeRange(startUs, material.durationUs),
             )
-            val track = current.tracks.firstOrNull { it.type == trackType }
-                ?: Track(id = UUID.randomUUID().toString(), type = trackType)
+            // Give every audio import its own lane for independent mixing and editing.
+            val track = if (trackType == TrackType.AUDIO) {
+                Track(id = UUID.randomUUID().toString(), type = trackType)
+            } else {
+                current.tracks.firstOrNull { it.type == trackType }
+                    ?: Track(id = UUID.randomUUID().toString(), type = trackType)
+            }
             current.copy(
                 tracks = replaceTrack(current.tracks, track.copy(segments = track.segments + segment)),
                 materials = current.materials.with(material),
