@@ -208,7 +208,7 @@ private fun HomeScreen(
                     Text("محرّر الفيديو", color = Accent, fontSize = 13.sp)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("0.2.0", color = Muted, fontSize = 12.sp)
+                Text("0.5.0", color = Muted, fontSize = 12.sp)
             }
         }
         item {
