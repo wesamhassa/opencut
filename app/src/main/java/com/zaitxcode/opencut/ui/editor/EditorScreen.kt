@@ -50,6 +50,7 @@ fun EditorScreen(
 ) {
     val context = LocalContext.current
     var activeTool by remember { mutableStateOf<Tool?>(null) }
+    var activePanel by remember { mutableStateOf(EditorPanel.VIDEO) }
 
     val project by viewModel.project.collectAsStateWithLifecycle()
     val playheadUs by viewModel.playheadUs.collectAsStateWithLifecycle()
@@ -101,6 +102,11 @@ fun EditorScreen(
 
         DockBar(
             activeTool = activeTool,
+            activePanel = activePanel,
+            onPanelSelect = { panel ->
+                activePanel = panel
+                activeTool = null
+            },
             onSelect = { tool -> activeTool = if (activeTool == tool) null else tool },
         )
 
