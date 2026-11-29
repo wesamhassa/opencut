@@ -148,7 +148,7 @@ class PreviewRenderer(private val context: Context) {
                     GlUtil.createTextureFromBitmap(LayerBitmaps.render(layer))
                 }
             } else {
-                val localUs = ((state.playheadUs - layer.targetStartUs) * layer.speed).toLong().coerceAtLeast(0L)
+                val localUs = (layer.sourceStartUs + ((state.playheadUs - layer.targetStartUs) * layer.speed).toLong()).coerceAtLeast(0L)
                 val cueIndex = caption.words.indexOfFirst { localUs >= it.startUs && localUs < it.endUs }
                 val previousCue = captionCueIndices[layer.segmentId]
                 if (previousCue != cueIndex || !textures.containsKey(layer.segmentId)) {
