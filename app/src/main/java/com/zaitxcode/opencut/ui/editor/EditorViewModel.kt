@@ -295,7 +295,12 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
             if (imported.isEmpty()) return@launch
             _uris.value = _uris.value + imported.associate { it.first.id to it.second }
             mutate {
-                imported.forEach { (material, _) -> addMedia(material) }
+                imported.forEach { (material, _) ->
+                    addMedia(
+                        material,
+                        startUs = if (material.kind == MaterialKind.AUDIO) playheadUs else project.durationUs,
+                    )
+                }
             }
         }
     }
