@@ -292,7 +292,7 @@ private fun DeviceMediaSheet(
                             Text(
                                 text = stringResource(R.string.media_add),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = waveformColor,
+                                color = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
@@ -359,7 +359,7 @@ private fun AudioPanel(project: Project, selectedSegment: Segment?, viewModel: E
                         val half = (peak * size.height * 0.46f).coerceAtLeast(1.5f)
                         val x = index * step + step / 2f
                         drawLine(
-                            color = MaterialTheme.colorScheme.primary,
+                            color = waveformColor,
                             start = androidx.compose.ui.geometry.Offset(x, mid - half),
                             end = androidx.compose.ui.geometry.Offset(x, mid + half),
                             strokeWidth = (step * 0.62f).coerceAtLeast(1f),
