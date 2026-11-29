@@ -180,6 +180,28 @@ class EditorStore(initial: Project) {
         return segmentId
     }
 
+    /** Updates one word's source-relative timing without allowing cue overlap. */
+    fun updateQuranWordCue(segmentId: String, cueIndex: Int, startUs: Long, endUs: Long) {
+        apply { current ->
+            val (_, segment) = current.segment(segmentId) ?: return@apply current
+            val material = current.materials.find(segment.materialId) ?: return@apply current
+            val caption = material.quranCaption ?: return@apply current
+            if (cueIndex !in caption.words.indices) return@apply current
+
+            val previousEnd = caption.words.getOrNull(cueIndex - 1)?.endUs ?: 0L
+            val nextStart = caption.words.getOrNull(cueIndex + 1)?.startUs ?: segment.source.duration
+            if (nextStart <= previousEnd) return@apply current
+
+            val safeStart = startUs.coerceIn(previousEnd, nextStart - 1L)
+            val safeEnd = endUs.coerceIn(safeStart + 1L, nextStart)
+            val updatedWords = caption.words.toMutableList().apply {
+                this[cueIndex] = this[cueIndex].copy(startUs = safeStart, endUs = safeEnd)
+            }
+            val updatedMaterial = material.copy(quranCaption = caption.copy(words = updatedWords))
+            current.copy(materials = current.materials.with(updatedMaterial))
+        }
+    }
+
     /** Inserts a sticker layer. */
     fun addSticker(resourceId: String, name: String, startUs: Long = project.durationUs): String {
         val materialId = UUID.randomUUID().toString()
