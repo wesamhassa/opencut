@@ -344,33 +344,46 @@ private fun AudioPanel(selectedSegment: Segment?, viewModel: EditorViewModel) {
 @Composable
 private fun TextPanel(viewModel: EditorViewModel) {
     var text by remember { mutableStateOf("") }
-    Column {
+    var surah by remember { mutableStateOf("1") }
+    var ayah by remember { mutableStateOf("1") }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         PanelTitle(stringResource(R.string.tool_text))
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
                 placeholder = { Text(stringResource(R.string.text_hint)) },
-                singleLine = true,
                 modifier = Modifier.weight(1f),
+                minLines = 1,
+                maxLines = 2,
             )
-            ToolChip(
-                label = stringResource(R.string.text_add),
-                selected = false,
-                onClick = {
-                    if (text.isNotBlank()) {
-                        viewModel.addText(text.trim())
-                        text = ""
-                    }
-                },
-            )
+            ToolChip(label = stringResource(R.string.text_add), selected = false, onClick = {
+                if (text.isNotBlank()) { viewModel.addText(text.trim()); text = "" }
+            })
         }
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(value = surah, onValueChange = { surah = it.filter(Char::isDigit).take(3) },
+                label = { Text(stringResource(R.string.quran_surah)) }, singleLine = true, modifier = Modifier.weight(1f))
+            OutlinedTextField(value = ayah, onValueChange = { ayah = it.filter(Char::isDigit).take(3) },
+                label = { Text(stringResource(R.string.quran_ayah)) }, singleLine = true, modifier = Modifier.weight(1f))
+            ToolChip(label = stringResource(R.string.quran_add_caption), selected = false, onClick = {
+                val s = surah.toIntOrNull()
+                val a = ayah.toIntOrNull()
+                if (text.isNotBlank() && s != null && s in 1..114 && a != null && a > 0) {
+                    viewModel.addQuranCaption(text.trim(), s, a)
+                    text = ""
+                }
+            })
+        }
+        Hint(stringResource(R.string.quran_caption_hint))
     }
 }
 
