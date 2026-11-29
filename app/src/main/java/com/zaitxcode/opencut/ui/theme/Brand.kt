@@ -3,6 +3,7 @@ package com.zaitxcode.opencut.ui.theme
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
@@ -139,14 +140,25 @@ fun BrandCentered(
     fontSize: Int = 34,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    Column(
         modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         BrandMark(size = markSize)
-        Spacer(Modifier.width(14.dp))
         BrandWordmark(fontSize = fontSize)
+        Text(
+            text = stringResource(R.string.brand_tagline),
+            color = BrandColors.Accent,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Text(
+            text = stringResource(R.string.brand_motto),
+            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.78f),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }
 
