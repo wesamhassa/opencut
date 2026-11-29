@@ -11,6 +11,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextDirectionHeuristics
 import android.text.style.ForegroundColorSpan
 import android.net.Uri
@@ -127,7 +128,7 @@ object LayerBitmaps {
                             ForegroundColorSpan(Color.rgb(255, 210, 112)),
                             wordStart,
                             wordEnd,
-                            SpannableString.SPAN_EXCLUSIVE_EXCLUSIVE,
+                            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
                         )
                     }
                     searchFrom = wordEnd
