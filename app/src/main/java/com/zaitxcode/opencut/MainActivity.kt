@@ -227,9 +227,17 @@ private fun EditorScreen(
                 position = view.currentPosition.coerceIn(0, duration)
                 val active = clips.firstOrNull { it.id == selectedClipId }
                 if (active != null && position >= active.endMs) {
-                    view.pause()
-                    isPlaying = false
-                    position = active.endMs
+                    val currentIndex = clips.indexOfFirst { it.id == active.id }
+                    val nextClip = clips.getOrNull(currentIndex + 1)
+                    if (nextClip != null) {
+                        view.seekTo(nextClip.startMs)
+                        position = nextClip.startMs
+                        view.start()
+                    } else {
+                        view.pause()
+                        isPlaying = false
+                        position = active.endMs
+                    }
                 } else if (!view.isPlaying && position < (active?.endMs ?: duration)) {
                     isPlaying = false
                 }
