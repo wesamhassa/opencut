@@ -212,6 +212,9 @@ class EditorViewModel(application: Application) : AndroidViewModel(application) 
 
     fun addText(content: String) = mutate { addText(content) }
 
+    fun addQuranCaption(content: String, surahNumber: Int, ayahNumber: Int) =
+        mutate { addQuranCaption(content, surahNumber, ayahNumber, playheadUs) }
+
     fun addSticker(resourceId: String, name: String) = mutate { addSticker(resourceId, name) }
 
     fun addKeyframe(kind: KeyframeKind) = mutate { selectedSegment?.let { addKeyframe(it.id, kind) } }
