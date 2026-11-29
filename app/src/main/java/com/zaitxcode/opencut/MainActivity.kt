@@ -199,6 +199,10 @@ private fun HomeScreen(
 }
 
 @Composable
+
+private data class ClipSegment(val id: Int, val startMs: Int, val endMs: Int)
+
+@Composable
 private fun EditorScreen(
     project: ProjectItem,
     audioUri: Uri?,
@@ -206,18 +210,31 @@ private fun EditorScreen(
     onPickVideo: () -> Unit,
     onPickAudio: () -> Unit,
 ) {
-    var duration by remember { mutableIntStateOf(0) }
-    var position by remember { mutableIntStateOf(0) }
+    var duration by remember(project.video) { mutableIntStateOf(0) }
+    var position by remember(project.video) { mutableIntStateOf(0) }
     var isPlaying by remember { mutableStateOf(false) }
     var videoView by remember { mutableStateOf<VideoView?>(null) }
-    val splitPoints = remember(project.video) { mutableStateListOf<Int>() }
-    var splitMessage by remember { mutableStateOf("حرّك المؤشر إلى موضع القطع ثم اضغط تقسيم") }
+    val clips = remember(project.video) { mutableStateListOf<ClipSegment>() }
+    var selectedClipId by remember(project.video) { mutableIntStateOf(1) }
+    var nextClipId by remember(project.video) { mutableIntStateOf(2) }
+    var editMessage by remember { mutableStateOf("حدد مقطعًا ثم استخدم أدوات التحرير") }
+    val selectedClip = clips.firstOrNull { it.id == selectedClipId }
 
-    LaunchedEffect(isPlaying, duration) {
+    LaunchedEffect(isPlaying, selectedClipId, duration) {
         while (isPlaying && duration > 0) {
-            videoView?.let { position = it.currentPosition.coerceIn(0, duration) }
-            delay(250)
-            if (videoView?.isPlaying == false) isPlaying = false
+            val view = videoView
+            if (view != null) {
+                position = view.currentPosition.coerceIn(0, duration)
+                val active = clips.firstOrNull { it.id == selectedClipId }
+                if (active != null && position >= active.endMs) {
+                    view.pause()
+                    isPlaying = false
+                    position = active.endMs
+                } else if (!view.isPlaying && position < (active?.endMs ?: duration)) {
+                    isPlaying = false
+                }
+            }
+            delay(180)
         }
     }
 
@@ -228,11 +245,10 @@ private fun EditorScreen(
                 Text(project.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
                 Text("محرر الفيديو", color = Accent, fontSize = 12.sp)
             }
-            Text("0.2.0", color = Muted, fontSize = 11.sp)
+            Text("0.4.0", color = Muted, fontSize = 11.sp)
         }
-
         Card(Modifier.fillMaxWidth().weight(1f, fill = false), colors = CardDefaults.cardColors(containerColor = Color.Black), shape = RoundedCornerShape(18.dp)) {
-            Box(Modifier.fillMaxWidth().height(245.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().height(215.dp), contentAlignment = Alignment.Center) {
                 if (project.video != null) {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
@@ -240,7 +256,13 @@ private fun EditorScreen(
                             VideoView(context).also { view ->
                                 videoView = view
                                 view.setVideoURI(project.video)
-                                view.setOnPreparedListener { player -> duration = player.duration.coerceAtLeast(0) }
+                                view.setOnPreparedListener { player ->
+                                    duration = player.duration.coerceAtLeast(0)
+                                    if (clips.isEmpty() && duration > 0) {
+                                        clips.add(ClipSegment(1, 0, duration))
+                                        selectedClipId = 1
+                                    }
+                                }
                                 view.setOnCompletionListener { isPlaying = false; position = duration }
                             }
                         },
@@ -254,78 +276,145 @@ private fun EditorScreen(
                 } else {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Default.VideoLibrary, null, tint = Muted, modifier = Modifier.size(48.dp))
-                        Spacer(Modifier.height(10.dp))
                         Text("اختر فيديو لبدء التحرير", color = Color.White)
-                        Spacer(Modifier.height(12.dp))
-                        Button(onClick = onPickVideo, colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AppBg)) { Text("استيراد فيديو") }
+                        Button(onClick = onPickVideo) { Text("استيراد فيديو") }
                     }
                 }
             }
         }
-
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Text(formatTime(position), color = Color.White, fontSize = 12.sp)
             IconButton(onClick = {
-                videoView?.let { view ->
+                val view = videoView
+                val clip = selectedClip
+                if (view != null && clip != null) {
                     if (view.isPlaying) { view.pause(); isPlaying = false }
-                    else { view.start(); isPlaying = true }
+                    else {
+                        if (position < clip.startMs || position >= clip.endMs) {
+                            view.seekTo(clip.startMs)
+                            position = clip.startMs
+                        }
+                        view.start()
+                        isPlaying = true
+                    }
                 }
-            }, enabled = project.video != null) {
+            }, enabled = project.video != null && selectedClip != null) {
                 Icon(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Accent, modifier = Modifier.size(34.dp))
             }
             Text(formatTime(duration), color = Muted, fontSize = 12.sp)
         }
-
-        Text("الخط الزمني", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(top = 8.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Column(Modifier.padding(14.dp)) {
-                Text(if (project.video == null) "مسار الفيديو · فارغ" else "مسار الفيديو · ${splitPoints.size + 1} مقاطع", color = Accent, fontSize = 13.sp)
-                if (duration > 0) {
-                    Slider(value = position.toFloat().coerceIn(0f, duration.toFloat()), onValueChange = { position = it.toInt(); videoView?.seekTo(position) }, valueRange = 0f..duration.toFloat())
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("00:00", color = Muted, fontSize = 11.sp)
-                        Text("موضع التشغيل " + formatTime(position), color = Color.White, fontSize = 11.sp)
-                        Text(formatTime(duration), color = Muted, fontSize = 11.sp)
-                    }
-                    if (splitPoints.isNotEmpty()) {
-                        Spacer(Modifier.height(8.dp))
-                        Text("نقاط التقسيم: " + splitPoints.joinToString("  |  ") { formatTime(it) }, color = Accent, fontSize = 11.sp)
-                    }
-                } else {
-                    Box(Modifier.fillMaxWidth().height(34.dp).background(Color(0xFF292B31), RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
-                        Text("سيظهر المقطع هنا بعد استيراد الفيديو", color = Muted, fontSize = 11.sp)
+        Text("الخط الزمني · ${clips.size} مقاطع", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.padding(top = 4.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Panel), shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
+            Column(Modifier.padding(10.dp)) {
+                if (clips.isEmpty()) Text("استورد فيديو لإنشاء أول مقطع", color = Muted, fontSize = 12.sp)
+                clips.forEachIndexed { index, clip ->
+                    val selected = clip.id == selectedClipId
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).clickable {
+                            selectedClipId = clip.id
+                            position = clip.startMs
+                            videoView?.pause()
+                            isPlaying = false
+                            videoView?.seekTo(clip.startMs)
+                            editMessage = "تم تحديد المقطع ${index + 1}"
+                        },
+                        colors = CardDefaults.cardColors(containerColor = if (selected) Color(0xFF4D3C70) else Color(0xFF292B31)),
+                        shape = RoundedCornerShape(8.dp),
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("مقطع ${index + 1}", color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                            Text("${formatTime(clip.startMs)} – ${formatTime(clip.endMs)}", color = if (selected) Accent else Muted, fontSize = 10.sp)
+                        }
                     }
                 }
-                Spacer(Modifier.height(10.dp))
-                Text(if (audioUri == null) "مسار الصوت · لم تتم إضافة صوت" else "مسار الصوت · تم اختيار ملف صوتي", color = Muted, fontSize = 12.sp)
+                if (duration > 0) {
+                    Slider(
+                        value = position.toFloat().coerceIn(0f, duration.toFloat()),
+                        onValueChange = {
+                            position = it.toInt()
+                            videoView?.seekTo(position)
+                            clips.firstOrNull { clip -> position >= clip.startMs && position < clip.endMs }?.let { selectedClipId = it.id }
+                            videoView?.pause()
+                            isPlaying = false
+                        },
+                        valueRange = 0f..duration.toFloat(),
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("00:00", color = Muted, fontSize = 10.sp)
+                        Text("الموضع ${formatTime(position)}", color = Color.White, fontSize = 10.sp)
+                        Text(formatTime(duration), color = Muted, fontSize = 10.sp)
+                    }
+                }
+                Text(if (audioUri == null) "مسار الصوت · لم تتم إضافة صوت" else "مسار الصوت · تم اختيار ملف صوتي", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 5.dp))
             }
         }
-
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 7.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onPickVideo, modifier = Modifier.weight(1f)) { Text("إضافة فيديو", color = Color.White) }
             OutlinedButton(onClick = onPickAudio, modifier = Modifier.weight(1f)) { Text("إضافة صوت", color = Color.White) }
         }
-        Button(
-            onClick = {
-                val validPosition = position > 0 && position < duration
-                val farFromExisting = splitPoints.none { kotlin.math.abs(it - position) < 300 }
-                if (validPosition && farFromExisting) {
-                    splitPoints.add(position)
-                    splitPoints.sort()
-                    splitMessage = "تم تسجيل نقطة تقسيم عند ${formatTime(position)}"
-                } else {
-                    splitMessage = if (!validPosition) "حرّك المؤشر إلى داخل المقطع أولًا" else "توجد نقطة تقسيم قريبة من هذا الموضع"
-                }
-            },
-            enabled = project.video != null && duration > 0,
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(48.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AppBg),
-            shape = RoundedCornerShape(13.dp),
-        ) {
-            Icon(Icons.Default.ContentCut, contentDescription = null)
-            Text("  تقسيم عند موضع التشغيل", fontWeight = FontWeight.Bold)
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Button(
+                onClick = {
+                    val clip = clips.firstOrNull { it.id == selectedClipId }
+                    if (clip != null && position > clip.startMs + 250 && position < clip.endMs - 250) {
+                        val index = clips.indexOfFirst { it.id == clip.id }
+                        val right = ClipSegment(nextClipId++, position, clip.endMs)
+                        clips[index] = clip.copy(endMs = position)
+                        clips.add(index + 1, right)
+                        selectedClipId = right.id
+                        editMessage = "تم فصل المقطع إلى جزأين عند ${formatTime(position)}"
+                    } else editMessage = "ضع المؤشر داخل المقطع المحدد بعيدًا عن طرفيه"
+                },
+                enabled = selectedClip != null && duration > 0,
+                modifier = Modifier.weight(1.1f),
+                colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = AppBg),
+            ) {
+                Icon(Icons.Default.ContentCut, null)
+                Text(" تقسيم")
+            }
+            OutlinedButton(
+                onClick = {
+                    val index = clips.indexOfFirst { it.id == selectedClipId }
+                    if (index >= 0 && clips.size > 1) {
+                        clips.removeAt(index)
+                        selectedClipId = clips.getOrNull(index.coerceAtMost(clips.lastIndex))?.id ?: clips.last().id
+                        position = clips.first { it.id == selectedClipId }.startMs
+                        videoView?.pause()
+                        isPlaying = false
+                        videoView?.seekTo(position)
+                        editMessage = "حُذف المقطع من ترتيب المشروع"
+                    } else editMessage = "لا يمكن حذف آخر مقطع"
+                },
+                enabled = clips.size > 1 && selectedClip != null,
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(Icons.Default.Delete, null, tint = Color.White)
+                Text("حذف")
+            }
         }
-        Text(splitMessage + " · التقسيم حاليًا علامة تحرير غير إتلافية، وليس ملفًا مقصوصًا بعد.", color = Muted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 8.dp, horizontal = 4.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = {
+                    val i = clips.indexOfFirst { it.id == selectedClipId }
+                    if (i > 0) { val item = clips.removeAt(i); clips.add(i - 1, item); editMessage = "تم نقل المقطع إلى اليسار" }
+                },
+                enabled = clips.indexOfFirst { it.id == selectedClipId } > 0,
+                modifier = Modifier.weight(1f),
+            ) { Text("نقل لليسار", color = Color.White) }
+            OutlinedButton(
+                onClick = {
+                    val i = clips.indexOfFirst { it.id == selectedClipId }
+                    if (i >= 0 && i < clips.lastIndex) { val item = clips.removeAt(i); clips.add(i + 1, item); editMessage = "تم نقل المقطع إلى اليمين" }
+                },
+                enabled = clips.indexOfFirst { it.id == selectedClipId } >= 0 && clips.indexOfFirst { it.id == selectedClipId } < clips.lastIndex,
+                modifier = Modifier.weight(1f),
+            ) { Text("نقل لليمين", color = Color.White) }
+        }
+        Text(
+            editMessage + " · ترتيب المقاطع داخل المشروع فقط؛ المصدر الأصلي محفوظ، والتصدير لم يُنفذ بعد.",
+            color = Muted, fontSize = 10.sp, textAlign = TextAlign.Center,
+            modifier = Modifier.padding(vertical = 6.dp, horizontal = 3.dp),
+        )
     }
 }
 
