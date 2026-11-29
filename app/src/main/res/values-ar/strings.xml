@@ -91,6 +91,8 @@
 
     <!-- Audio panel -->
     <string name="audio_add">إضافة صوت</string>
+    <string name="audio_waveform_loading">جارٍ تحليل الموجة الصوتية…</string>
+    <string name="audio_waveform_unavailable">تعذر استخراج الموجة لهذا الملف الصوتي</string>
     <string name="audio_volume">مستوى الصوت</string>
     <string name="audio_mute">كتم</string>
     <string name="audio_unmute">إلغاء الكتم</string>
